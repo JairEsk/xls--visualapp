@@ -332,7 +332,7 @@ function cancelSale() {
 function renderExplorerResults(matches) {
   if (!explorerResults) return;
   if (!matches || matches.length === 0) {
-    explorerResults.innerHTML = '<div class="explorer-empty">' + t('explorerEmpty') + '</div>';
+    explorerResults.innerHTML = '<div class="explorer-empty">' + t('explorerNoResults') + '</div>';
     return;
   }
 
@@ -463,8 +463,8 @@ if (explorerSearch) {
         addToCart(matches[0]);
         explorerSearch.value = '';
         explorerResults.innerHTML = '<div class="explorer-empty">' + t('explorerEmpty') + '</div>';
-      } else if (matches.length > 0) {
-        refreshExplorerFromSearch();
+      } else {
+        renderExplorerResults(matches);
       }
     }
   });

@@ -103,10 +103,6 @@ async function switchToDb(name) {
   cart = [];
   refreshProductViews();
 
-  var explorerResultsEl = $id('explorerResults');
-  if (explorerResultsEl) {
-    explorerResultsEl.innerHTML = '<div class="explorer-empty">' + t('explorerEmpty') + '</div>';
-  }
   closeProjectsModal();
   showToast(t('switchTo') + name, 'success');
 }

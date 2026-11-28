@@ -10,8 +10,7 @@ function switchLanguage(newLang) {
   renderTable();
   renderCart();
   updateDbNameLabel();
-  var explorerSearchEl = $id('explorerSearch');
-  if (explorerSearchEl && explorerSearchEl.value) refreshExplorerFromSearch();
+  refreshExplorerFromSearch();
 }
 
 if (langToggleBtn) {

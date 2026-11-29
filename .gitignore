@@ -7,6 +7,10 @@ out/
 data/*.xlsx
 !data/.gitkeep
 
+# Google OAuth client (see docs/google-sign-in.md)
+google-oauth.json
+client_secret*.json
+
 # OS / editor
 .DS_Store
 Thumbs.db

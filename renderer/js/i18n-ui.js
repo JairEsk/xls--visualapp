@@ -102,6 +102,7 @@ function translateAllUI() {
     setText('lblConfigsThemeCustom', 'configsThemeCustom');
     setText('btnSaveStoreName', 'save');
     placehold('cfgStoreNameInput', 'enterStoreName');
+    if (typeof translateGoogleAccount === 'function') translateGoogleAccount();
   }
 
   titleModal: {

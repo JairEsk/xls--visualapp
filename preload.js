@@ -10,5 +10,11 @@ contextBridge.exposeInMainWorld('api', {
   listDatabases: () => ipcRenderer.invoke('db:listDatabases'),
   openExcel: () => ipcRenderer.invoke('dialog:openExcel'),
   saveExcel: () => ipcRenderer.invoke('dialog:saveExcel'),
-  updateTitleBar: (color, symbolColor) => ipcRenderer.invoke('window:updateTitleBar', { color, symbolColor })
+  updateTitleBar: (color, symbolColor) => ipcRenderer.invoke('window:updateTitleBar', { color, symbolColor }),
+  google: {
+    getStatus: () => ipcRenderer.invoke('google:getStatus'),
+    signIn: () => ipcRenderer.invoke('google:signIn'),
+    cancelSignIn: () => ipcRenderer.invoke('google:cancelSignIn'),
+    signOut: () => ipcRenderer.invoke('google:signOut')
+  }
 });

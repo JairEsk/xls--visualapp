@@ -14,6 +14,7 @@ Desktop application (Electron) for managing inventory of a stationery/office-sup
 - **Multi-project**: create and switch between several "databases" (independent `.xlsx` files) from the app.
 - **Import / Export UI**: file controls are present, but complete data transfer and validation are tracked as a P0 item in the roadmap.
 - **Bilingual**: UI available in English and Spanish (ES/EN toggle).
+- **Google account (preview)**: connect and disconnect a Google account from **Admin → Settings**. This is groundwork for syncing with Google Sheets; no data is synced yet. See [`docs/google-sign-in.md`](docs/google-sign-in.md) for setup.
 
 ## 🚀 Requirements
 
@@ -42,6 +43,7 @@ This launches the desktop app (Electron). On the first run, a `data/products.xls
 ├── main.js              # Electron main process (window, IPC, dialogs)
 ├── preload.js           # Secure bridge between main process and renderer
 ├── database.js          # Excel read/write ("database" layer)
+├── google-auth/         # Google OAuth sign-in (main process only)
 ├── renderer/
 │   ├── index.html       # UI (tabs: Explorer, Inventory, Restock, Help)
 │   ├── renderer.js      # UI logic, i18n, table, form, autofill

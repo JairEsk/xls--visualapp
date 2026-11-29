@@ -61,6 +61,8 @@ Tokens never reach the renderer. The renderer only receives `{ configured, signe
 
 ## Next steps
 
+Tracked as **P1.5** in [`ROADMAP.md`](../ROADMAP.md). Sync work that touches inventory data must wait for P0.2 (atomic writes and backups) and P0.3 (save failures block success).
+
 - [ ] Create the inventory spreadsheet in the user's Drive on first connect and store its `spreadsheetId`.
 - [ ] Push local changes to the sheet (local `.xlsx` stays the source of truth; works offline).
 - [ ] Pull edits made in the sheet (polling via `files.get` `modifiedTime`), with per-row updates to avoid overwriting concurrent changes.

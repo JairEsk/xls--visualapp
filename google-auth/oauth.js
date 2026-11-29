@@ -22,18 +22,14 @@ class GoogleAuthError extends Error {
   }
 }
 
-function base64url(buffer) {
-  return buffer.toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
 function createPkcePair() {
-  const verifier = base64url(crypto.randomBytes(32));
-  const challenge = base64url(crypto.createHash('sha256').update(verifier).digest());
+  const verifier = crypto.randomBytes(32).toString('base64url');
+  const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
   return { verifier, challenge };
 }
 
 function createState() {
-  return base64url(crypto.randomBytes(16));
+  return crypto.randomBytes(16).toString('base64url');
 }
 
 function buildAuthUrl({ clientId, redirectUri, state, codeChallenge }) {

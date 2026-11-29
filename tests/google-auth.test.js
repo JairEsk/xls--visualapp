@@ -256,6 +256,30 @@ describe('GoogleAuthService', () => {
     expect(service.getStatus().signingIn).toBe(false);
   });
 
+  test('concurrent sign-in calls start a single flow', async () => {
+    const openExternal = jest.fn(async () => {});
+    const service = newService({ openExternal, fetchImpl: jest.fn() });
+    // No await between calls: the guard must hold before the loopback server starts.
+    const first = service.signIn();
+    const second = service.signIn();
+    await expect(second).rejects.toMatchObject({ code: 'in_progress' });
+    await new Promise((r) => setImmediate(r));
+    expect(openExternal).toHaveBeenCalledTimes(1);
+    service.cancelSignIn();
+    await expect(first).rejects.toMatchObject({ code: 'canceled' });
+    expect(service.getStatus().signingIn).toBe(false);
+  });
+
+  test('canceling before the browser opens aborts the flow', async () => {
+    const openExternal = jest.fn(async () => {});
+    const service = newService({ openExternal, fetchImpl: jest.fn() });
+    const pending = service.signIn();
+    service.cancelSignIn();
+    await expect(pending).rejects.toMatchObject({ code: 'canceled' });
+    expect(openExternal).not.toHaveBeenCalled();
+    expect(service.getStatus().signingIn).toBe(false);
+  });
+
   test('getAccessToken caches, refreshes when expired, and drops revoked sessions', async () => {
     let now = 1000000;
     const google = fakeGoogle({ tokenBody: GOOD_TOKENS, refreshBody: { access_token: 'access-2', expires_in: 3600 } });

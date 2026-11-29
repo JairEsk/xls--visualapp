@@ -41,11 +41,17 @@ class GoogleAuthService {
     if (!this.config) throw new GoogleAuthError('not_configured');
     if (this.pendingSignIn) throw new GoogleAuthError('in_progress');
 
+    // Reserve the slot before any await so concurrent calls cannot both pass the guard.
+    let canceledEarly = false;
+    this.pendingSignIn = { close() { canceledEarly = true; } };
+
     const state = createState();
     const pkce = createPkcePair();
-    const server = await startLoopbackServer({ state, timeoutMs: this.signInTimeoutMs });
-    this.pendingSignIn = server;
+    let server;
     try {
+      server = await startLoopbackServer({ state, timeoutMs: this.signInTimeoutMs });
+      this.pendingSignIn = server;
+      if (canceledEarly) throw new GoogleAuthError('canceled', 'Sign-in canceled.');
       const authUrl = buildAuthUrl({
         clientId: this.config.clientId,
         redirectUri: server.redirectUri,
@@ -81,7 +87,7 @@ class GoogleAuthService {
       this.setAccessToken(tokens);
       this.tokenStore.save(this.session);
     } finally {
-      server.close();
+      if (server) server.close();
       this.pendingSignIn = null;
     }
     return this.getStatus();

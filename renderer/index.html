@@ -279,6 +279,21 @@
               </div>
 
             </div>
+
+            <!-- Google account (sign-in skeleton) -->
+            <div class="panel google-account" id="googleAccountPanel">
+              <div class="google-account-header">
+                <h2 id="googleAccountTitle">Google Account</h2>
+                <span class="google-badge" id="googleAccountBadge">Preview</span>
+              </div>
+              <p class="google-account-desc" id="googleAccountDesc">Connect your Google account to sync your inventory with Google Sheets. The app only gets access to the files it creates in your Drive.</p>
+              <div class="google-account-status" id="googleAccountStatus" role="status" aria-live="polite">Checking...</div>
+              <div class="google-account-actions">
+                <button class="btn btn-primary" id="googleSignInBtn" disabled>Connect with Google</button>
+                <button class="btn btn-ghost hidden" id="googleCancelBtn">Cancel</button>
+                <button class="btn btn-ghost hidden" id="googleSignOutBtn">Disconnect</button>
+              </div>
+            </div>
           </div>
 
           <!-- SUBPANEL: HELP -->
@@ -397,6 +412,7 @@
   <script src="js/projects.js"></script>
   <script src="js/store-title.js"></script>
   <script src="js/sales.js"></script>
+  <script src="js/google-account.js"></script>
   <script src="js/i18n-ui.js"></script>
   <script src="js/init.js"></script>
 </body>

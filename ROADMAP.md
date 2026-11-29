@@ -242,6 +242,31 @@ Completing a sale changes stock, but the app does not preserve an auditable tran
 - Users can explain current stock from historical movements.
 - Sales and gross-profit summaries can be reproduced from the ledger.
 
+### P1.5 Google Sheets sync
+
+**Problem**
+
+Users want to view and edit their inventory from Google Sheets (browser or phone). Using a sheet as the primary store is unsafe today: the app rewrites the whole workbook on every save, so concurrent edits would overwrite each other.
+
+**Exception to the P0-first rule**
+
+The sign-in skeleton was added before P0 was complete, at the owner's explicit request (PR #10). It is isolated from inventory data: it never reads or writes products, sales, or workbooks. **No sync work that touches inventory data may start until P0.2 and P0.3 are complete.**
+
+**Tasks**
+
+- [x] Google sign-in skeleton: OAuth desktop flow with PKCE, `drive.file` scope, encrypted session, connect/disconnect UI (`google-auth/`, see `docs/google-sign-in.md`).
+- [ ] Real sign-in verified against a Google Cloud "Desktop app" OAuth client.
+- [ ] Create the inventory spreadsheet in the user's Drive on first connect and store its `spreadsheetId`. *(Depends on P0.2.)*
+- [ ] Push local changes to the sheet; the local workbook stays the source of truth so the app works offline. *(Depends on P0.2, P0.3.)*
+- [ ] Pull edits made in the sheet using per-row updates, so concurrent changes are not overwritten. *(Depends on P0.2, P0.3, P0.4.)*
+- [ ] Show sync state (last synced, pending changes, errors) in Settings.
+
+**Acceptance criteria**
+
+- Losing internet never blocks sales or loses local changes.
+- An edit made in the sheet and a sale made in the app at the same time are both preserved.
+- Disconnecting the account revokes access and leaves local data untouched.
+
 ---
 
 ## P2 - UX, scale, architecture, and advanced reporting
@@ -318,4 +343,4 @@ Start this only after the movement ledger exists.
 - Preserve the requirement that barcode entry triggers automatic form filling; clicking product rows must not automatically fill the inventory form.
 - Keep source code, comments, commit messages, and repository documentation in English. Spanish should remain only in the `i18n.es` UI translations.
 - Do not commit runtime `.xlsx` files, `node_modules/`, build artifacts, or personal inventory data.
-- Do not start P1/P2 feature work while unresolved P0 items can cause data loss.
+- Do not start P1/P2 feature work while unresolved P0 items can cause data loss. The only recorded exception is the Google sign-in skeleton (P1.5), which does not touch inventory data.

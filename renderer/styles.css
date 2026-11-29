@@ -1234,3 +1234,22 @@ footer { padding: 0 24px 16px; max-width: 1200px; margin: 0 auto; width: 100%; }
   transform: scale(1.1);
   box-shadow: 0 0 8px rgba(0, 0, 0, 0.15);
 }
+
+/* ---- GOOGLE ACCOUNT (Settings) ---- */
+.google-account { max-width: 640px; }
+.google-account-header { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.google-account-header h2 { margin-bottom: 0; }
+.google-badge {
+  font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em;
+  color: var(--warning); background: var(--warning-light);
+  padding: 2px 8px; border-radius: 999px;
+}
+.google-account-desc { font-size: 13px; color: var(--text-secondary); margin-bottom: 12px; }
+.google-account-status {
+  font-size: 13px; color: var(--text); background: var(--surface-soft);
+  border-radius: var(--radius-sm); padding: 10px 12px; margin-bottom: 12px;
+}
+.google-account-status.is-connected { color: var(--success); background: var(--success-light); }
+.google-account-status.is-warning { color: var(--warning); background: var(--warning-light); }
+.google-account-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.google-account-actions .hidden { display: none; }

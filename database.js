@@ -33,6 +33,18 @@ function createEmptyWorkbook(dbPath) {
   return true;
 }
 
+// Create a new empty project. Refuses to overwrite an existing database:
+// returns false (and touches nothing) when the file already exists.
+function createProject(dbName) {
+  var dbPath = getDbPath(dbName);
+  ensureDataDir();
+  if (fs.existsSync(dbPath)) {
+    return false;
+  }
+  createEmptyWorkbook(dbPath);
+  return true;
+}
+
 function loadProducts(dbName) {
   var dbPath = getDbPath(dbName);
   ensureDataDir();
@@ -160,4 +172,4 @@ function saveSales(sales, dbName) {
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, HEADERS, SALES_HEADERS, getDbPath };
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS, SALES_HEADERS, getDbPath };

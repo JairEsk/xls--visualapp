@@ -111,9 +111,10 @@ if (newProjectSave) {
   newProjectSave.addEventListener('click', async function () {
     var v = newProjectInput ? newProjectInput.value.trim() : '';
     if (!v) { showToast(t('noName'), 'error'); return; }
+    var created = await window.api.newProject(v);
+    if (!created) { showToast(t('projectExists'), 'error'); return; }
     currentDbName = v;
     localStorage.setItem('dbName', v);
-    await window.api.newProject(v);
     products = [];
     cart = [];
     updateDbNameLabel();

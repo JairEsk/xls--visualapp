@@ -1,6 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const { loadProducts, saveProducts, loadSales, saveSales, HEADERS } = require('./database');
+const { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS } = require('./database');
 
 let mainWindow;
 
@@ -56,8 +56,7 @@ ipcMain.handle('db:saveProducts', async (_event, products, dbName) => {
 });
 
 ipcMain.handle('db:newProject', async (_event, dbName) => {
-  saveProducts([], dbName);
-  return true;
+  return createProject(dbName);
 });
 
 ipcMain.handle('db:getHeaders', async () => {

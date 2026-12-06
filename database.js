@@ -23,13 +23,29 @@ function ensureDataDir() {
   if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
 }
 
+// Write the workbook atomically: write to a temp file in the same
+// directory, then rename it over the target. A crash mid-write leaves
+// the previous file intact instead of a half-written .xlsx. On failure
+// the temp file is removed and the error is rethrown so callers can
+// show it (the renderer already shows a toast on save errors).
+function writeWorkbookAtomic(workbook, dbPath) {
+  var tmpPath = dbPath + '.tmp';
+  try {
+    XLSX.writeFile(workbook, tmpPath, { bookType: 'xlsx' });
+    fs.renameSync(tmpPath, dbPath);
+  } catch (err) {
+    try { if (fs.existsSync(tmpPath)) fs.unlinkSync(tmpPath); } catch (e) { /* best effort */ }
+    throw err;
+  }
+}
+
 function createEmptyWorkbook(dbPath) {
   var dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   var wb = XLSX.utils.book_new();
   var ws = XLSX.utils.json_to_sheet([], { header: HEADERS });
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
-  XLSX.writeFile(wb, dbPath);
+  writeWorkbookAtomic(wb, dbPath);
   return true;
 }
 
@@ -107,7 +123,7 @@ function saveProducts(products, dbName) {
     XLSX.utils.book_append_sheet(workbook, ws, 'Products');
   }
   
-  XLSX.writeFile(workbook, dbPath);
+  writeWorkbookAtomic(workbook, dbPath);
   return true;
 }
 
@@ -168,8 +184,8 @@ function saveSales(sales, dbName) {
     XLSX.utils.book_append_sheet(workbook, ws, 'Sales');
   }
   
-  XLSX.writeFile(workbook, dbPath);
+  writeWorkbookAtomic(workbook, dbPath);
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS, SALES_HEADERS, getDbPath };
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };

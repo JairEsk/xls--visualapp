@@ -1,6 +1,6 @@
 const fs = require('fs');
 const XLSX = require('xlsx');
-const { saveProducts, loadProducts, saveSales, loadSales, completeSale, getDbPath } = require('../database');
+const { saveProducts, loadProducts, saveSales, loadSales, completeSale, getDbPath, HEADERS, createProject } = require('../database');
 const db = '__test_cashier_sale__';
 
 beforeEach(() => {
@@ -36,6 +36,39 @@ test('exact cash is accepted despite floating point rounding', () => {
   saveProducts([{ id: '1', name: 'Pencil', salePrice: 0.1, stock: 10 }], db);
   completeSale([{ productId: '1', quantity: 3 }], 0.3, db);
   expect(loadSales(db)[0]).toMatchObject({ total: 0.3, change: 0 });
+});
+
+test.each([[2.675, 2.68], [10.075, 10.08], [80.085, 80.09]])('legacy price %s uses shared per-unit cents', (price, rounded) => {
+  saveProducts([{ id: '1', name: 'Pencil', salePrice: price, stock: 10 }], db);
+  completeSale([{ productId: '1', quantity: 2 }], rounded * 2, db);
+  expect(loadSales(db)[0]).toMatchObject({ total: rounded * 2, received: rounded * 2, change: 0 });
+  expect(loadSales(db)[0].details).toContain('$' + rounded.toFixed(2));
+});
+
+test('positive sub-cent underpayment cannot become unspecified cash', () => {
+  expect(() => completeSale([{ productId: '1', quantity: 1 }], 0.001, db)).toThrow('Insufficient cash');
+  expect(loadProducts(db)[0].stock).toBe(10);
+  expect(loadSales(db)).toEqual([]);
+});
+
+test('extra legacy columns stay in their workbook without mutating the project schema', () => {
+  const headers = HEADERS.slice();
+  const workbook = XLSX.readFile(getDbPath(db));
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets.Products);
+  rows[0].location = 'Shelf A';
+  workbook.Sheets.Products = XLSX.utils.json_to_sheet(rows);
+  XLSX.writeFile(workbook, getDbPath(db));
+  completeSale([{ productId: '1', quantity: 1 }], 5, db);
+  expect(XLSX.utils.sheet_to_json(XLSX.readFile(getDbPath(db)).Sheets.Products)[0].location).toBe('Shelf A');
+  expect(HEADERS).toEqual(headers);
+  const fresh = db + '_new';
+  try {
+    createProject(fresh);
+    const sheet = XLSX.readFile(getDbPath(fresh)).Sheets.Products;
+    expect(XLSX.utils.sheet_to_json(sheet, { header: 1 })[0]).toEqual(headers);
+  } finally {
+    fs.unlinkSync(getDbPath(fresh));
+  }
 });
 
 test('write failure leaves the original workbook intact', () => {

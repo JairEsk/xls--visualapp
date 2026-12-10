@@ -1,6 +1,7 @@
 const XLSX = require('xlsx');
 const fs = require('fs');
 const path = require('path');
+const { roundMoney } = require('./shared/money');
 
 const DATA_DIR = path.join(__dirname, 'data');
 
@@ -43,7 +44,7 @@ function createEmptyWorkbook(dbPath) {
   var dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   var wb = XLSX.utils.book_new();
-  var ws = XLSX.utils.json_to_sheet([], { header: HEADERS });
+  var ws = XLSX.utils.json_to_sheet([], { header: [...HEADERS] });
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
   writeWorkbookAtomic(wb, dbPath);
   return true;
@@ -115,7 +116,7 @@ function saveProducts(products, dbName) {
     };
   });
   
-  var ws = XLSX.utils.json_to_sheet(data, { header: HEADERS });
+  var ws = XLSX.utils.json_to_sheet(data, { header: [...HEADERS] });
   
   if (workbook.SheetNames.indexOf('Products') !== -1) {
     workbook.Sheets['Products'] = ws;
@@ -178,7 +179,7 @@ function saveSales(sales, dbName) {
     workbook = XLSX.utils.book_new();
   }
   
-  var ws = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: SALES_HEADERS });
+  var ws = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: [...SALES_HEADERS] });
 
   if (workbook.SheetNames.indexOf('Sales') !== -1) {
     workbook.Sheets['Sales'] = ws;
@@ -212,13 +213,16 @@ function completeSale(items, received, dbName) {
         !Number.isFinite(product.salePrice) || product.salePrice < 0) {
       throw new Error('Insufficient stock or invalid product');
     }
-    total += product.salePrice * quantity;
+    const unitPrice = roundMoney(product.salePrice);
+    total += unitPrice * quantity;
     itemsCount += quantity;
     product.stock -= quantity;
-    details.push(quantity + 'x ' + product.name + ' ($' + product.salePrice.toFixed(2) + ' c/u)');
+    details.push(quantity + 'x ' + product.name + ' ($' + unitPrice.toFixed(2) + ' c/u)');
   }
-  total = Math.round(total * 100) / 100;
-  if (!Number.isFinite(total) || (received > 0 && received < total)) throw new Error('Insufficient cash');
+  total = roundMoney(total);
+  const unspecifiedCash = received === 0;
+  received = roundMoney(received);
+  if (!Number.isFinite(total) || !Number.isFinite(received) || (!unspecifiedCash && received < total)) throw new Error('Insufficient cash');
   const sales = loadSales(dbName);
   const date = new Date();
   const pad = value => String(value).padStart(2, '0');
@@ -226,7 +230,7 @@ function completeSale(items, received, dbName) {
     date: date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
       ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()),
     total, itemsCount, paymentMethod: 'Cash', details: details.join(', '),
-    received: received || total, change: received > 0 ? Math.round((received - total) * 100) / 100 : 0
+    received: unspecifiedCash ? total : received, change: unspecifiedCash ? 0 : roundMoney(received - total)
   });
   // Write both sheets together so failures do not leave a partial stock update.
   const dbPath = getDbPath(dbName);
@@ -234,10 +238,10 @@ function completeSale(items, received, dbName) {
   const productSheetName = workbook.SheetNames.includes('Products') ? 'Products' : workbook.SheetNames[0];
   const rows = XLSX.utils.sheet_to_json(workbook.Sheets[productSheetName], { defval: '' });
   rows.forEach((row, index) => { row.stock = products[index].stock; });
-  const productSheet = XLSX.utils.json_to_sheet(rows, { header: HEADERS });
+  const productSheet = XLSX.utils.json_to_sheet(rows, { header: [...HEADERS] });
   if (workbook.SheetNames.includes('Products')) workbook.Sheets.Products = productSheet;
   else XLSX.utils.book_append_sheet(workbook, productSheet, 'Products');
-  const salesSheet = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: SALES_HEADERS });
+  const salesSheet = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: [...SALES_HEADERS] });
   if (workbook.SheetNames.includes('Sales')) workbook.Sheets.Sales = salesSheet;
   else XLSX.utils.book_append_sheet(workbook, salesSheet, 'Sales');
   writeWorkbookAtomic(workbook, dbPath);

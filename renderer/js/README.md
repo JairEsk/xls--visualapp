@@ -4,6 +4,8 @@ The renderer is intentionally split into small browser scripts loaded from `rend
 
 Load order matters:
 
+`shared/money.js` is loaded first and shares the currency rounding rule with the main process.
+
 1. `app-core.js`: shared state, i18n dictionary, DOM helpers, formatting, persistence, tabs, and no-op fallbacks.
 2. `admin-access.js`: optional admin authentication and security settings.
 3. Feature scripts: `explorer-pos.js`, `restock.js`, `inventory.js`, `projects.js`, `store-title.js`, `sales.js`, `i18n-ui.js`.

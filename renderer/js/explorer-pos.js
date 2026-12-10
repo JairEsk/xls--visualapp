@@ -4,6 +4,7 @@ var explorerResults = $id('explorerResults');
 
 // ---- CART ----
 function addToCart(product, qty) {
+  if (inventoryBusy) return;
   qty = qty || 1;
   var existing = cart.find(function (item) { return item.product.id === product.id; });
   if (existing) {
@@ -23,12 +24,14 @@ function addToCart(product, qty) {
 }
 
 function removeFromCart(index) {
+  if (inventoryBusy) return;
   cart.splice(index, 1);
   renderCart();
 }
 
 // Update quantity from cart buttons
 function updateCartQuantity(index, delta) {
+  if (inventoryBusy) return;
   var item = cart[index];
   var newQty = item.quantity + delta;
   if (newQty <= 0) {
@@ -45,7 +48,7 @@ function updateCartQuantity(index, delta) {
 
 function calculateCartTotals() {
   var totalItems = cart.reduce(function (sum, item) { return sum + item.quantity; }, 0);
-  var total = cart.reduce(function (sum, item) { return sum + (item.product.salePrice * item.quantity); }, 0);
+  var total = roundMoney(cart.reduce(function (sum, item) { return sum + (roundMoney(item.product.salePrice) * item.quantity); }, 0));
   return { totalItems: totalItems, total: total };
 }
 
@@ -69,7 +72,7 @@ function renderCart() {
 
   var html = '<div class="cart-items">';
   cart.forEach(function (item, i) {
-    var subtotal = item.product.salePrice * item.quantity;
+    var subtotal = roundMoney(item.product.salePrice) * item.quantity;
     html +=
       '<div class="cart-item-row">' +
         '<div class="cart-item-info">' +
@@ -114,6 +117,7 @@ function updateChangeCalculation(total) {
   var saleConfirmChangeRow = $id('saleConfirmChangeRow');
   
   if (!cashInput || !changeDueVal || !saleConfirmBtn) return;
+  if (inventoryBusy) { saleConfirmBtn.disabled = true; return; }
   
   var cashVal = parseFloat(cashInput.value);
   if (isNaN(cashVal) || cashInput.value.trim() === '') {
@@ -124,7 +128,7 @@ function updateChangeCalculation(total) {
     return;
   }
   
-  var change = cashVal - total;
+  var change = roundMoney(cashVal) - total;
   if (change < 0) {
     changeDueVal.textContent = formatCurrency(Math.abs(change));
     if (lblChangeDue) lblChangeDue.textContent = t('insufficientCash');
@@ -161,7 +165,7 @@ function generateQuickCashButtons(total) {
 }
 
 function openSaleConfirmModal() {
-  if (cart.length === 0) return;
+  if (inventoryBusy || cart.length === 0) return;
   
   for (var i = 0; i < cart.length; i++) {
     var item = cart[i];
@@ -245,6 +249,7 @@ if (cashReceivedInput) {
 }
 
 async function executeCompleteSale() {
+  if (inventoryBusy) return;
   for (var i = 0; i < cart.length; i++) {
     var item = cart[i];
     var freshProduct = findProduct(item.product.id);
@@ -258,21 +263,28 @@ async function executeCompleteSale() {
   var cashVal = cashInput ? parseFloat(cashInput.value) : 0;
   if (isNaN(cashVal)) cashVal = 0;
   if (cart.length === 0 || saleConfirmBtn.disabled) return;
-  saleConfirmBtn.disabled = true;
-  try {
-    await window.api.completeSale(cart.map(function (item) {
-      return { productId: String(item.product.id), quantity: item.quantity };
-    }), cashVal, currentDbName);
-    await loadFromDB();
-    cart = [];
-    refreshProductViews();
-    showToast(t('saleCompleted'), 'success');
-  } catch (err) {
-    console.error(err);
-    showToast(t('dbSaveError'), 'error');
-  } finally {
-    saleConfirmBtn.disabled = false;
-  }
+  return runInventoryOperation(async function () {
+    saleConfirmBtn.disabled = true;
+    try {
+      await window.api.completeSale(cart.map(function (item) {
+        return { productId: String(item.product.id), quantity: item.quantity };
+      }), cashVal, currentDbName);
+      // Retain committed stock even if the subsequent disk read fails.
+      cart.forEach(function (item) {
+        var product = findProduct(item.product.id);
+        if (product) product.stock -= item.quantity;
+      });
+      cart = [];
+      await loadFromDB();
+      refreshProductViews();
+      showToast(t('saleCompleted'), 'success');
+    } catch (err) {
+      console.error(err);
+      showToast(t('dbSaveError'), 'error');
+    } finally {
+      saleConfirmBtn.disabled = false;
+    }
+  });
 }
 
 async function completeSale() {
@@ -280,6 +292,7 @@ async function completeSale() {
 }
 
 function cancelSale() {
+  if (inventoryBusy) return;
   cart = [];
   renderCart();
   showToast(t('saleCancelled'), 'info');
@@ -327,6 +340,7 @@ function renderExplorerResults(matches) {
 }
 
 function beginPriceEdit(pid, currentPrice) {
+  if (inventoryBusy) return;
   if (!adminState.unlocked) { switchTab('inventory'); return; }
   var priceSpan = $id('exp-price-' + pid);
   if (!priceSpan || priceSpan.querySelector('input')) return;
@@ -342,32 +356,51 @@ function beginPriceEdit(pid, currentPrice) {
   input.focus();
   input.select();
 
-  function commitPriceEdit() {
-    var newPrice = parseFloat(input.value);
-    if (isNaN(newPrice) || newPrice < 0) newPrice = currentPrice;
-
-    var product = findProduct(pid);
-    if (product) {
-      product.salePrice = newPrice;
-      var cartItem = cart.find(function (item) { return item.product.id === pid; });
-      if (cartItem) cartItem.product.salePrice = newPrice;
+  var finished = false;
+  var editDb = currentDbName;
+  var editedProduct = findProduct(pid);
+  async function commitPriceEdit() {
+    if (finished) return;
+    finished = true;
+    if (inventoryBusy || !adminState.unlocked || editDb !== currentDbName || findProduct(pid) !== editedProduct) {
+      cancelPriceEdit(); return;
     }
+    await runInventoryOperation(async function () {
+      var newPrice = parseFloat(input.value);
+      if (isNaN(newPrice) || newPrice < 0) newPrice = currentPrice;
 
-    saveToDB().then(function () {
-      refreshProductViews();
-      showToast(t('priceUpdated'), 'success');
+      var product = findProduct(pid);
+      if (product) {
+        product.salePrice = roundMoney(newPrice);
+        var cartItem = cart.find(function (item) { return item.product.id === pid; });
+        if (cartItem) cartItem.product.salePrice = product.salePrice;
+      }
+
+      try {
+        await saveToDB();
+      } catch (error) {
+        if (product) product.salePrice = currentPrice;
+        var cartItem = cart.find(function (item) { return item.product.id === pid; });
+        if (cartItem) cartItem.product.salePrice = currentPrice;
+        cancelPriceEdit();
+        refreshProductViews();
+        throw error;
+      }
+        refreshProductViews();
+        showToast(t('priceUpdated'), 'success');
     });
   }
 
   function cancelPriceEdit() {
+    finished = true;
     priceSpan.textContent = formatCurrency(currentPrice);
   }
 
   input.addEventListener('blur', function () {
     setTimeout(commitPriceEdit, 150);
   });
-  input.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter')  { ev.preventDefault(); commitPriceEdit(); }
+  input.addEventListener('keydown', async function (ev) {
+    if (ev.key === 'Enter')  { ev.preventDefault(); await commitPriceEdit(); }
     if (ev.key === 'Escape') { ev.preventDefault(); cancelPriceEdit(); }
   });
 }

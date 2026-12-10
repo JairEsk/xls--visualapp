@@ -5,10 +5,12 @@ const vm = require('vm');
 function loadRenderer() {
   const nodes = new Map();
   const context = vm.createContext({
+    roundMoney: require('../shared/money').roundMoney,
     console: { error: jest.fn() },
     window: { api: { getProducts: jest.fn(), getSales: jest.fn() } },
     document: {
       querySelectorAll: () => [],
+      querySelector: () => null,
       getElementById(id) {
         if (!nodes.has(id)) nodes.set(id, { innerHTML: '', textContent: '' });
         return nodes.get(id);

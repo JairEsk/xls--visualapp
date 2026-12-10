@@ -2,6 +2,7 @@
 
 var pendingAdminTab = 'admin';
 var adminReturnFocus = null;
+var adminUnlockInProgress = false;
 
 function translateAdminAccess() {
   var labels = {
@@ -19,6 +20,16 @@ function translateAdminAccess() {
   $id('currentAdminPassword').required = adminState.enabled;
   $id('btnRemoveAdminPassword').hidden = !adminState.enabled;
   $id('btnLockAdmin').hidden = !adminState.enabled;
+  ['adminUnlockError', 'adminPasswordError'].forEach(function (id) {
+    var element = $id(id);
+    if (element.dataset.errorKey) element.textContent = t(element.dataset.errorKey);
+  });
+}
+
+function setAdminError(id, key) {
+  var element = $id(id);
+  element.dataset.errorKey = key || '';
+  element.textContent = key ? t(key) : '';
 }
 
 async function initAdminAccess() {
@@ -35,13 +46,14 @@ async function initAdminAccess() {
 function requestAdminAccess(tabName) {
   pendingAdminTab = tabName || 'admin';
   adminReturnFocus = document.activeElement;
-  $id('adminUnlockError').textContent = '';
+  setAdminError('adminUnlockError');
   $id('adminUnlockPassword').value = '';
   $id('adminUnlockOverlay').classList.remove('hidden');
   $id('adminUnlockPassword').focus();
 }
 
 function closeAdminUnlock() {
+  if (adminUnlockInProgress) return;
   $id('adminUnlockOverlay').classList.add('hidden');
   $id('adminUnlockPassword').value = '';
   if (adminReturnFocus) adminReturnFocus.focus();
@@ -50,25 +62,32 @@ function closeAdminUnlock() {
 $id('adminUnlockForm').addEventListener('submit', async function (event) {
   event.preventDefault();
   var button = $id('btnUnlockAdmin');
-  if (button.disabled) return;
+  if (button.disabled || inventoryBusy) return;
   button.disabled = true;
+  adminUnlockInProgress = true;
+  $id('btnCancelAdminUnlock').disabled = true;
   try {
     var valid = await window.api.unlockAdmin($id('adminUnlockPassword').value);
     $id('adminUnlockPassword').value = '';
     if (!valid) {
-      $id('adminUnlockError').textContent = t('adminPasswordWrong');
+      setAdminError('adminUnlockError', 'adminPasswordWrong');
       $id('adminUnlockPassword').focus();
       return;
     }
     adminState = await window.api.getAdminStatus();
-    closeAdminUnlock();
-    await loadFromDB();
-    switchTab(pendingAdminTab);
-    if (pendingAdminTab === 'projects') await renderDbList();
+    await runInventoryOperation(async function () {
+      await loadFromDB();
+      adminUnlockInProgress = false;
+      closeAdminUnlock();
+      translateAdminAccess();
+      switchTab(pendingAdminTab);
+    });
   } catch (error) {
     console.error(error);
-    $id('adminUnlockError').textContent = t('adminAccessError');
+    setAdminError('adminUnlockError', 'adminAccessError');
   } finally {
+    adminUnlockInProgress = false;
+    $id('btnCancelAdminUnlock').disabled = false;
     button.disabled = false;
   }
 });
@@ -82,37 +101,39 @@ $id('adminUnlockForm').addEventListener('keydown', function (event) {
   if (event.key === 'Tab') {
     var first = $id('adminUnlockPassword');
     var last = $id('btnCancelAdminUnlock');
+    if (adminUnlockInProgress) { event.preventDefault(); first.focus(); return; }
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
   }
 });
 
 async function updateAdminPassword(remove) {
-  var errorEl = $id('adminPasswordError');
-  errorEl.textContent = '';
-  var next = remove ? '' : $id('newAdminPassword').value;
-  if (!remove && (next.trim().length < 4 || next.length > 128)) {
-    errorEl.textContent = t('adminPasswordInvalid'); return;
-  }
-  if (!remove && next !== $id('confirmAdminPassword').value) {
-    errorEl.textContent = t('adminPasswordMismatch'); return;
-  }
-  $id('btnSaveAdminPassword').disabled = true;
-  $id('btnRemoveAdminPassword').disabled = true;
-  try {
-    var valid = await window.api.setAdminPassword($id('currentAdminPassword').value, next);
-    if (!valid) { errorEl.textContent = t('adminPasswordWrong'); return; }
-    $id('adminPasswordForm').reset();
-    adminState = await window.api.getAdminStatus();
-    translateAdminAccess();
-    showToast(t(remove ? 'adminPasswordRemoved' : 'adminPasswordSaved'), 'success');
-  } catch (error) {
-    console.error(error);
-    errorEl.textContent = t('adminAccessError');
-  } finally {
-    $id('btnSaveAdminPassword').disabled = false;
-    $id('btnRemoveAdminPassword').disabled = false;
-  }
+  return runInventoryOperation(async function () {
+    setAdminError('adminPasswordError');
+    var next = remove ? '' : $id('newAdminPassword').value;
+    if (!remove && (next.trim().length < 4 || next.length > 128)) {
+      setAdminError('adminPasswordError', 'adminPasswordInvalid'); return;
+    }
+    if (!remove && next !== $id('confirmAdminPassword').value) {
+      setAdminError('adminPasswordError', 'adminPasswordMismatch'); return;
+    }
+    $id('btnSaveAdminPassword').disabled = true;
+    $id('btnRemoveAdminPassword').disabled = true;
+    try {
+      var valid = await window.api.setAdminPassword($id('currentAdminPassword').value, next);
+      if (!valid) { setAdminError('adminPasswordError', 'adminPasswordWrong'); return; }
+      $id('adminPasswordForm').reset();
+      adminState = await window.api.getAdminStatus();
+      translateAdminAccess();
+      showToast(t(remove ? 'adminPasswordRemoved' : 'adminPasswordSaved'), 'success');
+    } catch (error) {
+      console.error(error);
+      setAdminError('adminPasswordError', 'adminAccessError');
+    } finally {
+      $id('btnSaveAdminPassword').disabled = false;
+      $id('btnRemoveAdminPassword').disabled = false;
+    }
+  });
 }
 
 $id('adminPasswordForm').addEventListener('submit', function (event) {
@@ -121,26 +142,28 @@ $id('adminPasswordForm').addEventListener('submit', function (event) {
 });
 $id('btnRemoveAdminPassword').addEventListener('click', function () { updateAdminPassword(true); });
 $id('btnLockAdmin').addEventListener('click', async function () {
-  try {
-    await window.api.lockAdmin();
-    adminState = await window.api.getAdminStatus();
-    switchTab('explorer');
-    products = products.map(function (product) {
-      var publicProduct = Object.assign({}, product);
-      delete publicProduct.purchasePrice;
-      delete publicProduct.boxPurchasePrice;
-      return publicProduct;
-    });
-    sales = [];
-    $id('adminPasswordForm').reset();
-    $id('adminPasswordError').textContent = '';
-    $id('dbList').innerHTML = '';
-    resetForm();
-    refreshProductViews();
-    await loadFromDB();
-    $id('explorerSearch').focus();
-  } catch (error) {
-    console.error(error);
-    showToast(t('adminAccessError'), 'error');
-  }
+  await runInventoryOperation(async function () {
+    try {
+      await window.api.lockAdmin();
+      adminState = await window.api.getAdminStatus();
+      switchTab('explorer');
+      products = products.map(function (product) {
+        var publicProduct = Object.assign({}, product);
+        delete publicProduct.purchasePrice;
+        delete publicProduct.boxPurchasePrice;
+        return publicProduct;
+      });
+      sales = [];
+      $id('adminPasswordForm').reset();
+      setAdminError('adminPasswordError');
+      $id('dbList').innerHTML = '';
+      resetForm();
+      refreshProductViews();
+      await loadFromDB();
+      $id('explorerSearch').focus();
+    } catch (error) {
+      console.error(error);
+      showToast(t('adminAccessError'), 'error');
+    }
+  });
 });

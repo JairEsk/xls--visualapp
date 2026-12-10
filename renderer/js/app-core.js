@@ -407,7 +407,7 @@ function showToast(message, type) {
 
 // ---- FORMATTING ----
 function formatCurrency(val) {
-  return '$' + Number(val).toFixed(2);
+  return '$' + roundMoney(val).toFixed(2);
 }
 
 function formatProfit(val) {
@@ -445,9 +445,11 @@ function switchAdminTab(subtabName) {
   var panelEl = $id('tab-' + subtabName);
   if (tabEl) tabEl.classList.add('active');
   if (panelEl) panelEl.classList.remove('hidden');
+  if (subtabName === 'projects') renderDbList();
 }
 
 function switchTab(tabName) {
+  var restoringAdmin = tabName === 'admin';
   var subTabs = ['inventory', 'restock', 'sales', 'help', 'projects', 'configs'];
   if ((tabName === 'admin' || subTabs.indexOf(tabName) !== -1) && !adminState.unlocked) {
     requestAdminAccess(tabName);
@@ -464,6 +466,7 @@ function switchTab(tabName) {
   var panelEl = $id('tab-' + tabName);
   if (tabEl)   tabEl.classList.add('active');
   if (panelEl) panelEl.classList.remove('hidden');
+  if (restoringAdmin && $sel('.admin-tab.active[data-subtab="projects"]')) renderDbList();
 }
 
 tabs.forEach(function (tab) {
@@ -479,24 +482,44 @@ function apiAvailable() {
   return window.api && typeof window.api.getProducts === 'function';
 }
 
-async function loadFromDB() {
-  if (!apiAvailable()) return;
+async function loadFromDB(dbName) {
+  if (!apiAvailable()) return false;
+  var targetDb = dbName === undefined ? currentDbName : dbName;
   try {
-    products = await window.api.getProducts(currentDbName);
-    sales = [];
+    var nextProducts = await window.api.getProducts(targetDb);
+    var nextSales = [];
     if (adminState.unlocked) {
-      try { sales = await window.api.getSales(currentDbName); }
+      try { nextSales = await window.api.getSales(targetDb); }
       catch (error) { console.error(error); }
     }
+    products = nextProducts;
+    sales = nextSales;
+    currentDbName = targetDb;
     refreshProductViews();
+    return true;
   }
-  catch (err) { console.error(err); showToast(t('dbLoadError'), 'error'); }
+  catch (err) { console.error(err); showToast(t('dbLoadError'), 'error'); return false; }
+}
+
+var inventoryBusy = false;
+
+// Keep the displayed snapshot stable until a write and its reload are complete.
+async function runInventoryOperation(action) {
+  if (inventoryBusy) return false;
+  inventoryBusy = true;
+  var regions = [$sel('main'), $sel('header')].filter(Boolean);
+  regions.forEach(function (element) { element.inert = true; });
+  try { return await action(); }
+  catch (error) { console.error(error); showToast(t('dbSaveError'), 'error'); return false; }
+  finally {
+    inventoryBusy = false;
+    regions.forEach(function (element) { element.inert = false; });
+  }
 }
 
 async function saveToDB() {
   if (!apiAvailable()) return;
-  try { await window.api.saveProducts(products, currentDbName); }
-  catch (err) { console.error(err); showToast(t('dbSaveError'), 'error'); }
+  await window.api.saveProducts(products, currentDbName);
 }
 
 // ---- OPTIONAL MODULE FALLBACKS ----

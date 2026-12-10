@@ -8,6 +8,7 @@ function switchLanguage(newLang) {
   translateAllUI();
   rebuildTableHead();
   renderTable();
+  renderSalesHistory();
   renderCart();
   updateDbNameLabel();
   refreshExplorerFromSearch();

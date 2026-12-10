@@ -7,7 +7,9 @@
   updateCategoryOptions();
   translateAllUI();
   rebuildTableHead();
-  await initAdminAccess();
-  await loadFromDB();
+  await runInventoryOperation(async function () {
+    await initAdminAccess();
+    await loadFromDB();
+  });
   renderCart();
 })();

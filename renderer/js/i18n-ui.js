@@ -8,6 +8,7 @@ function switchLanguage(newLang) {
   translateAllUI();
   rebuildTableHead();
   renderTable();
+  renderSalesHistory();
   renderCart();
   updateDbNameLabel();
   refreshExplorerFromSearch();
@@ -21,6 +22,7 @@ if (langToggleBtn) {
 
 // ---- TRANSLATE ALL UI ----
 function translateAllUI() {
+  translateAdminAccess();
   document.title = t('title');
   loadTitle();
   setText('tabExplorerBtn',  'tabExplorer');

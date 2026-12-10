@@ -18,7 +18,6 @@ function openNewProjectModal() {
 
 async function openProjectsModal() {
   switchTab('projects');
-  await renderDbList();
 }
 
 function closeNewProjectModal() {
@@ -37,13 +36,6 @@ if (btnCreateNewDb) {
   btnCreateNewDb.addEventListener('click', function () {
     closeProjectsModal();
     openNewProjectModal();
-  });
-}
-
-var tabProjectsBtn = $id('tabProjectsBtn');
-if (tabProjectsBtn) {
-  tabProjectsBtn.addEventListener('click', function () {
-    renderDbList();
   });
 }
 
@@ -91,38 +83,41 @@ async function renderDbList() {
 }
 
 async function switchToDb(name) {
-  currentDbName = name;
-  localStorage.setItem('dbName', name);
+  return runInventoryOperation(async function () {
+    if (!await loadFromDB(name)) return false;
+    localStorage.setItem('dbName', name);
 
-  try { products = await window.api.getProducts(name); }
-  catch (e) { console.error(e); products = []; }
+    updateDbNameLabel();
+    updateHelpDbName();
+    resetForm();
+    cart = [];
+    refreshProductViews();
 
-  updateDbNameLabel();
-  updateHelpDbName();
-  resetForm();
-  cart = [];
-  refreshProductViews();
-
-  closeProjectsModal();
-  showToast(t('switchTo') + name, 'success');
+    closeProjectsModal();
+    showToast(t('switchTo') + name, 'success');
+    return true;
+  });
 }
 
 if (newProjectSave) {
   newProjectSave.addEventListener('click', async function () {
-    var v = newProjectInput ? newProjectInput.value.trim() : '';
-    if (!v) { showToast(t('noName'), 'error'); return; }
-    var created = await window.api.newProject(v);
-    if (!created) { showToast(t('projectExists'), 'error'); return; }
-    currentDbName = v;
-    localStorage.setItem('dbName', v);
-    products = [];
-    cart = [];
-    updateDbNameLabel();
-    resetForm();
-    refreshProductViews();
-    updateHelpDbName();
-    closeNewProjectModal();
-    showToast(t('newProjectCleared'), 'success');
+    await runInventoryOperation(async function () {
+      var v = newProjectInput ? newProjectInput.value.trim() : '';
+      if (!v) { showToast(t('noName'), 'error'); return; }
+      var created = await window.api.newProject(v);
+      if (!created) { showToast(t('projectExists'), 'error'); return; }
+      currentDbName = v;
+      localStorage.setItem('dbName', v);
+      products = [];
+      sales = [];
+      cart = [];
+      updateDbNameLabel();
+      resetForm();
+      refreshProductViews();
+      updateHelpDbName();
+      closeNewProjectModal();
+      showToast(t('newProjectCleared'), 'success');
+    });
   });
 }
 

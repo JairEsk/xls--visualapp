@@ -1,5 +1,5 @@
 // ---- INIT ----
-(function init() {
+(async function init() {
   lang = localStorage.getItem('lang') || 'en';
   currentDbName = localStorage.getItem('dbName') || '';
   loadTitle();
@@ -7,6 +7,9 @@
   updateCategoryOptions();
   translateAllUI();
   rebuildTableHead();
-  loadFromDB();
+  await runInventoryOperation(async function () {
+    await initAdminAccess();
+    await loadFromDB();
+  });
   renderCart();
 })();

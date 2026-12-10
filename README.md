@@ -36,6 +36,19 @@ npm start
 
 This launches the desktop app (Electron). On the first run, a `data/products.xlsx` file is created automatically and acts as the database.
 
+### Optional Admin Password
+
+Admin access is unrestricted by default. To protect it, open **Admin > Settings > Admin Password (Optional)**, enter and confirm a password (4 to 128 characters), and select **Enable Password**.
+
+- Use **Lock Admin** when finished. Closing or reloading the app also locks access.
+- Explorer searches and sales remain available while locked. Inventory changes, price edits, purchase costs, the ledger, and database tools require unlocking Admin.
+- Change or remove the password in the same settings section using the current password. Removing it restores unrestricted access.
+- Protection applies to all databases in this local app profile. Only a salted password hash is stored in `admin-access.json` inside Electron's user-data directory, not in the Excel files.
+- During checkout or an inventory write, the workspace is temporarily disabled until the operation and reload finish. This prevents duplicate sales, stale stock writes, and project changes mid-sale.
+- Currency values are rounded to two decimal places per unit before calculating totals, using the same rule in the cashier UI and the main process. Legacy Excel prices with more decimals are displayed and charged using this rule.
+
+This is an app access lock, not Excel encryption or protection against someone with filesystem access. Keep your password somewhere safe. To reset a forgotten password or recover from corrupt security settings, close the app, delete `admin-access.json` from Electron's user-data directory (`%APPDATA%\stationery-manager\` on Windows), and restart. This removes password protection without changing your Excel inventory or sales. If the settings cannot be read at startup, the app shows the full file path in an error dialog and exits.
+
 ## 📂 Project structure
 
 ```text

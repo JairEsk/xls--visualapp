@@ -1,6 +1,7 @@
 const XLSX = require('xlsx');
 const fs = require('fs');
 const path = require('path');
+const { roundMoney } = require('./shared/money');
 
 const DATA_DIR = path.join(__dirname, 'data');
 
@@ -43,7 +44,7 @@ function createEmptyWorkbook(dbPath) {
   var dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
   var wb = XLSX.utils.book_new();
-  var ws = XLSX.utils.json_to_sheet([], { header: HEADERS });
+  var ws = XLSX.utils.json_to_sheet([], { header: [...HEADERS] });
   XLSX.utils.book_append_sheet(wb, ws, 'Products');
   writeWorkbookAtomic(wb, dbPath);
   return true;
@@ -69,7 +70,7 @@ function loadProducts(dbName) {
     return [];
   }
   var workbook = XLSX.readFile(dbPath);
-  var sheet = workbook.Sheets[workbook.SheetNames[0]];
+  var sheet = workbook.Sheets[workbook.SheetNames.includes('Products') ? 'Products' : workbook.SheetNames[0]];
   var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
   return rows.map(function(r, i) {
     return {
@@ -115,7 +116,7 @@ function saveProducts(products, dbName) {
     };
   });
   
-  var ws = XLSX.utils.json_to_sheet(data, { header: HEADERS });
+  var ws = XLSX.utils.json_to_sheet(data, { header: [...HEADERS] });
   
   if (workbook.SheetNames.indexOf('Products') !== -1) {
     workbook.Sheets['Products'] = ws;
@@ -153,6 +154,20 @@ function loadSales(dbName) {
   });
 }
 
+function toSalesRows(sales) {
+  return sales.map(function(s) {
+    return {
+      date: s.date || '',
+      total: Number(s.total) || 0,
+      items_count: Number(s.itemsCount) || 0,
+      payment_method: s.paymentMethod || '',
+      details: s.details || '',
+      received: Number(s.received) || 0,
+      change: Number(s.change) || 0
+    };
+  });
+}
+
 function saveSales(sales, dbName) {
   var dbPath = getDbPath(dbName);
   ensureDataDir();
@@ -164,20 +179,8 @@ function saveSales(sales, dbName) {
     workbook = XLSX.utils.book_new();
   }
   
-  var data = sales.map(function(s) {
-    return {
-      date: s.date || '',
-      total: Number(s.total) || 0,
-      items_count: Number(s.itemsCount) || 0,
-      payment_method: s.paymentMethod || '',
-      details: s.details || '',
-      received: Number(s.received) || 0,
-      change: Number(s.change) || 0
-    };
-  });
-  
-  var ws = XLSX.utils.json_to_sheet(data, { header: SALES_HEADERS });
-  
+  var ws = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: [...SALES_HEADERS] });
+
   if (workbook.SheetNames.indexOf('Sales') !== -1) {
     workbook.Sheets['Sales'] = ws;
   } else {
@@ -188,4 +191,61 @@ function saveSales(sales, dbName) {
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };
+// Cashiers can deduct stock at the stored price, but cannot edit inventory.
+function completeSale(items, received, dbName) {
+  if (!Array.isArray(items) || items.length === 0 || !Number.isFinite(received) || received < 0) {
+    throw new Error('Invalid sale');
+  }
+  const products = loadProducts(dbName);
+  const quantities = new Map();
+  for (const item of items) {
+    if (!item || typeof item.productId !== 'string' || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+      throw new Error('Invalid sale item');
+    }
+    quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+  }
+  let total = 0;
+  let itemsCount = 0;
+  const details = [];
+  for (const [id, quantity] of quantities) {
+    const product = products.find(p => p.id === id);
+    if (!product || !Number.isSafeInteger(quantity) || product.stock < quantity ||
+        !Number.isFinite(product.salePrice) || product.salePrice < 0) {
+      throw new Error('Insufficient stock or invalid product');
+    }
+    const unitPrice = roundMoney(product.salePrice);
+    total += unitPrice * quantity;
+    itemsCount += quantity;
+    product.stock -= quantity;
+    details.push(quantity + 'x ' + product.name + ' ($' + unitPrice.toFixed(2) + ' c/u)');
+  }
+  total = roundMoney(total);
+  const unspecifiedCash = received === 0;
+  received = roundMoney(received);
+  if (!Number.isFinite(total) || !Number.isFinite(received) || (!unspecifiedCash && received < total)) throw new Error('Insufficient cash');
+  const sales = loadSales(dbName);
+  const date = new Date();
+  const pad = value => String(value).padStart(2, '0');
+  sales.push({
+    date: date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()),
+    total, itemsCount, paymentMethod: 'Cash', details: details.join(', '),
+    received: unspecifiedCash ? total : received, change: unspecifiedCash ? 0 : roundMoney(received - total)
+  });
+  // Write both sheets together so failures do not leave a partial stock update.
+  const dbPath = getDbPath(dbName);
+  const workbook = XLSX.readFile(dbPath);
+  const productSheetName = workbook.SheetNames.includes('Products') ? 'Products' : workbook.SheetNames[0];
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[productSheetName], { defval: '' });
+  rows.forEach((row, index) => { row.stock = products[index].stock; });
+  const productSheet = XLSX.utils.json_to_sheet(rows, { header: [...HEADERS] });
+  if (workbook.SheetNames.includes('Products')) workbook.Sheets.Products = productSheet;
+  else XLSX.utils.book_append_sheet(workbook, productSheet, 'Products');
+  const salesSheet = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: [...SALES_HEADERS] });
+  if (workbook.SheetNames.includes('Sales')) workbook.Sheets.Sales = salesSheet;
+  else XLSX.utils.book_append_sheet(workbook, salesSheet, 'Sales');
+  writeWorkbookAtomic(workbook, dbPath);
+  return true;
+}
+
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, completeSale, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };

@@ -78,32 +78,34 @@ function renderRestock() {
   var restockBtns = grid.querySelectorAll('.btn-quick-restock');
   restockBtns.forEach(function (btn) {
     btn.addEventListener('click', async function () {
-      var id = btn.getAttribute('data-id');
-      var inputEl = $id('restockInput_' + id);
-      if (!inputEl) return;
+      await runInventoryOperation(async function () {
+        var id = btn.getAttribute('data-id');
+        var inputEl = $id('restockInput_' + id);
+        if (!inputEl) return;
       
-      var addAmount = parseInt(inputEl.value);
-      if (isNaN(addAmount) || addAmount <= 0) {
-        showToast('Please enter a valid amount', 'error');
-        return;
-      }
-      if (addAmount > 10000) {
-        showToast('Maximum restock amount is 10,000 units', 'error');
-        return;
-      }
-      
-      var prod = findProduct(id);
-      if (prod) {
-        prod.stock = Math.min(100000, (Number(prod.stock) || 0) + addAmount);
-        try {
-          await saveToDB();
-          showToast(t('productUpdated'), 'success');
-          refreshProductViews();
-        } catch (err) {
-          console.error(err);
-          showToast(t('dbSaveError'), 'error');
+        var addAmount = parseInt(inputEl.value);
+        if (isNaN(addAmount) || addAmount <= 0) {
+          showToast('Please enter a valid amount', 'error');
+          return;
         }
-      }
+        if (addAmount > 10000) {
+          showToast('Maximum restock amount is 10,000 units', 'error');
+          return;
+        }
+      
+        var prod = findProduct(id);
+        if (prod) {
+          prod.stock = Math.min(100000, (Number(prod.stock) || 0) + addAmount);
+          try {
+            await saveToDB();
+            showToast(t('productUpdated'), 'success');
+            refreshProductViews();
+          } catch (err) {
+            console.error(err);
+            showToast(t('dbSaveError'), 'error');
+          }
+        }
+      });
     });
   });
 

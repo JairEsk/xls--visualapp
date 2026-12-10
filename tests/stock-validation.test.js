@@ -5,7 +5,7 @@
  * - Database layer stock handling (negative, NaN, etc.)
  * - Restock logic validation
  * - Product add/update stock validation
- * - Sale stock deduction with rollback
+ * - Sale stock deduction
  * - Real-time view refresh after stock changes
  * - Cart stale-reference issues
  */
@@ -308,61 +308,6 @@ describe('Sale — stock deduction', () => {
   });
 });
 
-// ============================================================
-// 5. SALE ROLLBACK ON FAILURE
-// ============================================================
-describe('Sale — rollback on save failure', () => {
-  test('FIX: stock IS rolled back when saveToDB fails', () => {
-    // Simulate the FIXED behavior with stock snapshot and rollback
-    const products = [
-      { id: '1', name: 'Pencil', stock: 10, salePrice: 5 },
-    ];
-    const originalStock = products[0].stock;
-
-    // Save snapshot before deduction (what the fixed code does)
-    const stockSnapshot = [{ id: '1', originalStock: products[0].stock }];
-
-    // Simulate deduction
-    products[0].stock = Math.max(0, products[0].stock - 3);
-
-    // Simulate saveToDB failure
-    let saveSucceeded = false;
-    try {
-      throw new Error('Simulated save failure');
-    } catch (err) {
-      saveSucceeded = false;
-      // FIXED: rollback stock on failure
-      stockSnapshot.forEach(function (snap) {
-        const prod = products.find(p => p.id === snap.id);
-        if (prod) prod.stock = snap.originalStock;
-      });
-    }
-
-    // After fix, stock should be restored to originalStock
-    expect(products[0].stock).toBe(originalStock);
-  });
-
-  test('FIX: rollback restores multiple products', () => {
-    const products = [
-      { id: '1', name: 'Pencil', stock: 10, salePrice: 5 },
-      { id: '2', name: 'Eraser', stock: 8, salePrice: 3 },
-    ];
-
-    const stockSnapshot = products.map(p => ({ id: p.id, originalStock: p.stock }));
-
-    products[0].stock -= 3;
-    products[1].stock -= 2;
-
-    // Rollback
-    stockSnapshot.forEach(snap => {
-      const prod = products.find(p => p.id === snap.id);
-      if (prod) prod.stock = snap.originalStock;
-    });
-
-    expect(products[0].stock).toBe(10);
-    expect(products[1].stock).toBe(8);
-  });
-});
 
 // ============================================================
 // 6. REAL-TIME VIEW REFRESH SIMULATION

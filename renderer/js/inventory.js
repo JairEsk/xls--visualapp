@@ -239,22 +239,24 @@ function updateProfitCalculations() {
 if (form) {
   form.addEventListener('submit', async function (e) {
     e.preventDefault();
-    var data = getFormData();
-    if (!data.name) { showToast(t('nameRequired'), 'error'); return; }
+    await runInventoryOperation(async function () {
+      var data = getFormData();
+      if (!data.name) { showToast(t('nameRequired'), 'error'); return; }
 
-    var idx = findProductIndex(data.id);
-    if (idx !== -1) {
-      products[idx] = Object.assign(products[idx], data);
-      showToast(t('productUpdated'), 'success');
-    } else {
-      products.push(data);
-      showToast(t('productAdded'), 'success');
-    }
+      var idx = findProductIndex(data.id);
+      if (idx !== -1) {
+        products[idx] = Object.assign(products[idx], data);
+        showToast(t('productUpdated'), 'success');
+      } else {
+        products.push(data);
+        showToast(t('productAdded'), 'success');
+      }
 
-    await saveToDB();
-    resetForm();
-    refreshProductViews();
-    switchTab('inventory');
+      await saveToDB();
+      resetForm();
+      refreshProductViews();
+      switchTab('inventory');
+    });
   });
 }
 
@@ -321,13 +323,15 @@ function translateDeleteModal() {
 
 if (deleteConfirmBtn) {
   deleteConfirmBtn.addEventListener('click', async function () {
-    if (!pendingDeleteId) return;
-    products = products.filter(function (x) { return x.id !== pendingDeleteId; });
-    cart = cart.filter(function (item) { return item.product.id !== pendingDeleteId; });
-    await saveToDB();
-    refreshProductViews();
-    closeDeleteModal();
-    showToast(t('productDeleted'), 'info');
+    await runInventoryOperation(async function () {
+      if (!pendingDeleteId) return;
+      products = products.filter(function (x) { return x.id !== pendingDeleteId; });
+      cart = cart.filter(function (item) { return item.product.id !== pendingDeleteId; });
+      await saveToDB();
+      refreshProductViews();
+      closeDeleteModal();
+      showToast(t('productDeleted'), 'info');
+    });
   });
 }
 
@@ -378,14 +382,16 @@ if (btnExport) {
 var modalImportBtn = $id('modalImportBtn');
 if (modalImportBtn) {
   modalImportBtn.addEventListener('click', async function () {
-    try {
-      await window.api.openExcel();
-      showToast(t('importedOk'), 'info');
-      await loadFromDB();
-      cart = [];
-      refreshProductViews();
-      var projectOverlay = $id('projectsOverlay');
-      if (projectOverlay) projectOverlay.classList.add('hidden');
-    } catch (err) { console.error(err); showToast(t('importFailed'), 'error'); }
+    await runInventoryOperation(async function () {
+      try {
+        await window.api.openExcel();
+        showToast(t('importedOk'), 'info');
+        await loadFromDB();
+        cart = [];
+        refreshProductViews();
+        var projectOverlay = $id('projectsOverlay');
+        if (projectOverlay) projectOverlay.classList.add('hidden');
+      } catch (err) { console.error(err); showToast(t('importFailed'), 'error'); }
+    });
   });
 }

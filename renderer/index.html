@@ -85,6 +85,7 @@
             <span id="tabConfigsText">Settings</span>
           </button>
           <button class="admin-tab" data-subtab="help" id="tabHelpBtn">Help</button>
+          <button class="btn btn-ghost" id="btnLockAdmin" hidden>Lock Admin</button>
         </aside>
 
         <div class="admin-content">
@@ -246,6 +247,31 @@
 
           <!-- SUBPANEL: CONFIGS -->
           <div class="admin-subpanel hidden" id="tab-configs">
+            <div class="panel admin-security">
+              <h2 id="adminSecurityTitle">Admin Password (Optional)</h2>
+              <p class="info-text" id="adminSecurityHint">Leave protection disabled to keep free access. This password applies to all databases on this computer.</p>
+              <p class="info-text" id="adminSecurityStatus" role="status"></p>
+              <form id="adminPasswordForm">
+                <div class="form-group" id="currentAdminPasswordGroup" hidden>
+                  <label for="currentAdminPassword" id="lblCurrentAdminPassword">Current Password</label>
+                  <input type="password" id="currentAdminPassword" autocomplete="current-password" maxlength="128">
+                </div>
+                <div class="form-group">
+                  <label for="newAdminPassword" id="lblNewAdminPassword">New Password</label>
+                  <input type="password" id="newAdminPassword" autocomplete="new-password" minlength="4" maxlength="128" required>
+                </div>
+                <div class="form-group">
+                  <label for="confirmAdminPassword" id="lblConfirmAdminPassword">Confirm Password</label>
+                  <input type="password" id="confirmAdminPassword" autocomplete="new-password" minlength="4" maxlength="128" required>
+                </div>
+                <small class="info-text" id="adminPasswordHint">Use 4 to 128 characters. Lock Admin when you finish, or close the app.</small>
+                <p class="security-error" id="adminPasswordError" role="alert"></p>
+                <div class="form-actions">
+                  <button type="submit" class="btn btn-primary" id="btnSaveAdminPassword">Enable Password</button>
+                  <button type="button" class="btn btn-ghost" id="btnRemoveAdminPassword" hidden>Remove Password</button>
+                </div>
+              </form>
+            </div>
             <div class="panel">
               <h2 id="configsTitle">Settings & Theme</h2>
               
@@ -390,7 +416,22 @@
     </div>
   </div>
 
+  <div class="modal-overlay hidden" id="adminUnlockOverlay">
+    <form class="modal" id="adminUnlockForm" role="dialog" aria-modal="true" aria-labelledby="adminUnlockTitle" aria-describedby="adminUnlockHint">
+      <h3 id="adminUnlockTitle">Admin Access</h3>
+      <p class="modal-desc" id="adminUnlockHint">Enter your password to view and manage the full inventory.</p>
+      <label for="adminUnlockPassword" id="lblAdminUnlockPassword">Password</label>
+      <input type="password" id="adminUnlockPassword" autocomplete="current-password" maxlength="128" required>
+      <p class="security-error" id="adminUnlockError" role="alert"></p>
+      <div class="modal-actions">
+        <button type="submit" class="btn btn-primary" id="btnUnlockAdmin">Unlock</button>
+        <button type="button" class="btn btn-ghost" id="btnCancelAdminUnlock">Cancel</button>
+      </div>
+    </form>
+  </div>
+
   <script src="js/app-core.js"></script>
+  <script src="js/admin-access.js"></script>
   <script src="js/explorer-pos.js"></script>
   <script src="js/restock.js"></script>
   <script src="js/inventory.js"></script>

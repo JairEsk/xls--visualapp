@@ -1,8 +1,10 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS } = require('./database');
+const { loadProducts, saveProducts, loadSales, completeSale, createProject, HEADERS } = require('./database');
+const { createAdminAccess } = require('./admin-access');
 
 let mainWindow;
+let adminAccess;
 
 function createWindow() {
   mainWindow = new BrowserWindow({
@@ -25,37 +27,66 @@ function createWindow() {
   });
 
   mainWindow.setMenuBarVisibility(false);
+  const contents = mainWindow.webContents;
+  contents.on('did-start-navigation', (_event, _url, _inPlace, isMainFrame) => {
+    if (isMainFrame) adminAccess.lock(contents.id);
+  });
+  contents.on('destroyed', () => adminAccess.lock(contents.id));
 
   mainWindow.loadFile('renderer/index.html');
 }
 
-app.whenReady().then(createWindow);
+app.whenReady().then(() => {
+  const accessFile = path.join(app.getPath('userData'), 'admin-access.json');
+  try {
+    adminAccess = createAdminAccess(accessFile);
+  } catch (error) {
+    dialog.showErrorBox('Invalid admin security settings',
+      'The admin password settings could not be read. Close the app and delete this file to reset admin access, then restart:\n' + accessFile);
+    app.quit();
+    return;
+  }
+  createWindow();
+});
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 
 app.on('activate', () => {
-  if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  if (adminAccess && BrowserWindow.getAllWindows().length === 0) createWindow();
 });
 
-ipcMain.handle('db:getProducts', async (_event, dbName) => {
-  return loadProducts(dbName);
+ipcMain.handle('admin:status', (event) => adminAccess.status(event.sender.id));
+ipcMain.handle('admin:unlock', (event, password) => adminAccess.unlock(event.sender.id, password));
+ipcMain.handle('admin:lock', (event) => adminAccess.lock(event.sender.id));
+ipcMain.handle('admin:setPassword', (event, current, next) => {
+  adminAccess.requireAdmin(event.sender.id);
+  return adminAccess.setPassword(event.sender.id, current, next);
 });
 
-ipcMain.handle('db:getSales', async (_event, dbName) => {
+ipcMain.handle('db:getProducts', async (event, dbName) => {
+  const products = loadProducts(dbName);
+  if (adminAccess.status(event.sender.id).unlocked) return products;
+  return products.map(({ purchasePrice, boxPurchasePrice, ...product }) => product);
+});
+
+ipcMain.handle('db:getSales', async (event, dbName) => {
+  adminAccess.requireAdmin(event.sender.id);
   return loadSales(dbName);
 });
 
-ipcMain.handle('db:saveSales', async (_event, sales, dbName) => {
-  return saveSales(sales, dbName);
+ipcMain.handle('db:completeSale', async (_event, items, received, dbName) => {
+  return completeSale(items, received, dbName);
 });
 
-ipcMain.handle('db:saveProducts', async (_event, products, dbName) => {
+ipcMain.handle('db:saveProducts', async (event, products, dbName) => {
+  adminAccess.requireAdmin(event.sender.id);
   return saveProducts(products, dbName);
 });
 
-ipcMain.handle('db:newProject', async (_event, dbName) => {
+ipcMain.handle('db:newProject', async (event, dbName) => {
+  adminAccess.requireAdmin(event.sender.id);
   return createProject(dbName);
 });
 
@@ -71,7 +102,8 @@ ipcMain.handle('window:updateTitleBar', async (_event, { color, symbolColor }) =
   return false;
 });
 
-ipcMain.handle('db:listDatabases', async () => {
+ipcMain.handle('db:listDatabases', async (event) => {
+  adminAccess.requireAdmin(event.sender.id);
   const fs = require('fs');
   const path = require('path');
   const dataDir = path.join(__dirname, 'data');
@@ -81,7 +113,8 @@ ipcMain.handle('db:listDatabases', async () => {
     .map(f => f.replace('.xlsx', ''));
 });
 
-ipcMain.handle('dialog:openExcel', async () => {
+ipcMain.handle('dialog:openExcel', async (event) => {
+  adminAccess.requireAdmin(event.sender.id);
   const result = await dialog.showOpenDialog(mainWindow, {
     title: 'Open Excel File',
     filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }],
@@ -91,7 +124,8 @@ ipcMain.handle('dialog:openExcel', async () => {
   return result.filePaths[0];
 });
 
-ipcMain.handle('dialog:saveExcel', async () => {
+ipcMain.handle('dialog:saveExcel', async (event) => {
+  adminAccess.requireAdmin(event.sender.id);
   const result = await dialog.showSaveDialog(mainWindow, {
     title: 'Save As',
     filters: [{ name: 'Excel', extensions: ['xlsx'] }]

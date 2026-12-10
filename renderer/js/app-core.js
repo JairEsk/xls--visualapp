@@ -6,6 +6,22 @@
 // ---- I18N ----
 var i18n = {
   en: {
+    adminSecurityTitle: 'Admin Password (Optional)',
+    adminSecurityHint: 'Leave protection disabled to keep free access. This password applies to all databases on this computer.',
+    adminSecurityEnabled: 'Password protection is enabled.',
+    adminSecurityDisabled: 'No password configured. Admin access is free.',
+    adminPasswordHint: 'Use 4 to 128 characters. Lock Admin when you finish, or close the app.',
+    currentAdminPassword: 'Current Password', newAdminPassword: 'New Password',
+    confirmAdminPassword: 'Confirm Password', enableAdminPassword: 'Enable Password',
+    changeAdminPassword: 'Change Password', removeAdminPassword: 'Remove Password',
+    adminPasswordMismatch: 'The passwords do not match.',
+    adminPasswordInvalid: 'Use a password with 4 to 128 characters.',
+    adminPasswordWrong: 'Incorrect password.', adminAccessError: 'Could not update admin access. Please try again.',
+    adminPasswordSaved: 'Admin password saved.', adminPasswordRemoved: 'Password removed. Admin access is free.',
+    lockAdmin: 'Lock Admin', adminUnlockTitle: 'Admin Access',
+    adminUnlockHint: 'Enter your password to view and manage the full inventory.',
+    adminPassword: 'Password', unlockAdmin: 'Unlock',
+    paymentCash: 'Cash',
     title: 'Inventory Manager',
     windowContext: 'Inventory workspace',
     tabExplorer: 'Explorer',
@@ -156,6 +172,22 @@ var i18n = {
     thSalesTotal: 'Total'
   },
   es: {
+    adminSecurityTitle: 'Contraseña de Admin (Opcional)',
+    adminSecurityHint: 'Deja la protección desactivada para acceder libremente. Esta contraseña aplica a todas las bases de datos en este equipo.',
+    adminSecurityEnabled: 'La protección con contraseña está activada.',
+    adminSecurityDisabled: 'Sin contraseña configurada. El acceso a Admin es libre.',
+    adminPasswordHint: 'Usa de 4 a 128 caracteres. Bloquea Admin al terminar o cierra la app.',
+    currentAdminPassword: 'Contraseña actual', newAdminPassword: 'Nueva contraseña',
+    confirmAdminPassword: 'Confirmar contraseña', enableAdminPassword: 'Activar contraseña',
+    changeAdminPassword: 'Cambiar contraseña', removeAdminPassword: 'Quitar contraseña',
+    adminPasswordMismatch: 'Las contraseñas no coinciden.',
+    adminPasswordInvalid: 'Usa una contraseña de 4 a 128 caracteres.',
+    adminPasswordWrong: 'Contraseña incorrecta.', adminAccessError: 'No se pudo actualizar el acceso a Admin. Intenta de nuevo.',
+    adminPasswordSaved: 'Contraseña de Admin guardada.', adminPasswordRemoved: 'Contraseña eliminada. El acceso a Admin es libre.',
+    lockAdmin: 'Bloquear Admin', adminUnlockTitle: 'Acceso a Admin',
+    adminUnlockHint: 'Ingresa tu contraseña para ver y administrar el inventario completo.',
+    adminPassword: 'Contraseña', unlockAdmin: 'Desbloquear',
+    paymentCash: 'Efectivo',
     title: 'Gestor de Inventario',
     windowContext: 'Espacio de inventario',
     tabExplorer: 'Explorador',
@@ -316,6 +348,7 @@ var currentDbName = '';
 var pendingDeleteId = null;
 var lastAutoFilledId = '';
 var DEFAULT_TITLE = 'Inventory Manager';
+var adminState = { enabled: false, unlocked: false };
 
 // ---- DOM UTILITIES ----
 function $id(id)          { return document.getElementById(id); }
@@ -405,6 +438,7 @@ var adminTabs     = $selAll('.admin-tab');
 var adminSubpanels = $selAll('.admin-subpanel');
 
 function switchAdminTab(subtabName) {
+  if (!adminState.unlocked) { requestAdminAccess(subtabName); return; }
   adminTabs.forEach(function (t) { t.classList.remove('active'); });
   adminSubpanels.forEach(function (p) { p.classList.add('hidden'); });
   var tabEl = $sel('.admin-tab[data-subtab="' + subtabName + '"]');
@@ -415,6 +449,10 @@ function switchAdminTab(subtabName) {
 
 function switchTab(tabName) {
   var subTabs = ['inventory', 'restock', 'sales', 'help', 'projects', 'configs'];
+  if ((tabName === 'admin' || subTabs.indexOf(tabName) !== -1) && !adminState.unlocked) {
+    requestAdminAccess(tabName);
+    return;
+  }
   if (subTabs.indexOf(tabName) !== -1) {
     switchTab('admin');
     switchAdminTab(tabName);
@@ -445,7 +483,11 @@ async function loadFromDB() {
   if (!apiAvailable()) return;
   try {
     products = await window.api.getProducts(currentDbName);
-    try { sales = await window.api.getSales(currentDbName); } catch (e) { sales = []; }
+    sales = [];
+    if (adminState.unlocked) {
+      try { sales = await window.api.getSales(currentDbName); }
+      catch (error) { console.error(error); }
+    }
     refreshProductViews();
   }
   catch (err) { console.error(err); showToast(t('dbLoadError'), 'error'); }

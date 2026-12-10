@@ -69,7 +69,7 @@ function loadProducts(dbName) {
     return [];
   }
   var workbook = XLSX.readFile(dbPath);
-  var sheet = workbook.Sheets[workbook.SheetNames[0]];
+  var sheet = workbook.Sheets[workbook.SheetNames.includes('Products') ? 'Products' : workbook.SheetNames[0]];
   var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
   return rows.map(function(r, i) {
     return {
@@ -153,6 +153,20 @@ function loadSales(dbName) {
   });
 }
 
+function toSalesRows(sales) {
+  return sales.map(function(s) {
+    return {
+      date: s.date || '',
+      total: Number(s.total) || 0,
+      items_count: Number(s.itemsCount) || 0,
+      payment_method: s.paymentMethod || '',
+      details: s.details || '',
+      received: Number(s.received) || 0,
+      change: Number(s.change) || 0
+    };
+  });
+}
+
 function saveSales(sales, dbName) {
   var dbPath = getDbPath(dbName);
   ensureDataDir();
@@ -164,20 +178,8 @@ function saveSales(sales, dbName) {
     workbook = XLSX.utils.book_new();
   }
   
-  var data = sales.map(function(s) {
-    return {
-      date: s.date || '',
-      total: Number(s.total) || 0,
-      items_count: Number(s.itemsCount) || 0,
-      payment_method: s.paymentMethod || '',
-      details: s.details || '',
-      received: Number(s.received) || 0,
-      change: Number(s.change) || 0
-    };
-  });
-  
-  var ws = XLSX.utils.json_to_sheet(data, { header: SALES_HEADERS });
-  
+  var ws = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: SALES_HEADERS });
+
   if (workbook.SheetNames.indexOf('Sales') !== -1) {
     workbook.Sheets['Sales'] = ws;
   } else {
@@ -188,4 +190,58 @@ function saveSales(sales, dbName) {
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };
+// Cashiers can deduct stock at the stored price, but cannot edit inventory.
+function completeSale(items, received, dbName) {
+  if (!Array.isArray(items) || items.length === 0 || !Number.isFinite(received) || received < 0) {
+    throw new Error('Invalid sale');
+  }
+  const products = loadProducts(dbName);
+  const quantities = new Map();
+  for (const item of items) {
+    if (!item || typeof item.productId !== 'string' || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+      throw new Error('Invalid sale item');
+    }
+    quantities.set(item.productId, (quantities.get(item.productId) || 0) + item.quantity);
+  }
+  let total = 0;
+  let itemsCount = 0;
+  const details = [];
+  for (const [id, quantity] of quantities) {
+    const product = products.find(p => p.id === id);
+    if (!product || !Number.isSafeInteger(quantity) || product.stock < quantity ||
+        !Number.isFinite(product.salePrice) || product.salePrice < 0) {
+      throw new Error('Insufficient stock or invalid product');
+    }
+    total += product.salePrice * quantity;
+    itemsCount += quantity;
+    product.stock -= quantity;
+    details.push(quantity + 'x ' + product.name + ' ($' + product.salePrice.toFixed(2) + ' c/u)');
+  }
+  total = Math.round(total * 100) / 100;
+  if (!Number.isFinite(total) || (received > 0 && received < total)) throw new Error('Insufficient cash');
+  const sales = loadSales(dbName);
+  const date = new Date();
+  const pad = value => String(value).padStart(2, '0');
+  sales.push({
+    date: date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate()) +
+      ' ' + pad(date.getHours()) + ':' + pad(date.getMinutes()) + ':' + pad(date.getSeconds()),
+    total, itemsCount, paymentMethod: 'Cash', details: details.join(', '),
+    received: received || total, change: received > 0 ? Math.round((received - total) * 100) / 100 : 0
+  });
+  // Write both sheets together so failures do not leave a partial stock update.
+  const dbPath = getDbPath(dbName);
+  const workbook = XLSX.readFile(dbPath);
+  const productSheetName = workbook.SheetNames.includes('Products') ? 'Products' : workbook.SheetNames[0];
+  const rows = XLSX.utils.sheet_to_json(workbook.Sheets[productSheetName], { defval: '' });
+  rows.forEach((row, index) => { row.stock = products[index].stock; });
+  const productSheet = XLSX.utils.json_to_sheet(rows, { header: HEADERS });
+  if (workbook.SheetNames.includes('Products')) workbook.Sheets.Products = productSheet;
+  else XLSX.utils.book_append_sheet(workbook, productSheet, 'Products');
+  const salesSheet = XLSX.utils.json_to_sheet(toSalesRows(sales), { header: SALES_HEADERS });
+  if (workbook.SheetNames.includes('Sales')) workbook.Sheets.Sales = salesSheet;
+  else XLSX.utils.book_append_sheet(workbook, salesSheet, 'Sales');
+  writeWorkbookAtomic(workbook, dbPath);
+  return true;
+}
+
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, completeSale, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };

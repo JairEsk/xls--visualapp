@@ -254,67 +254,24 @@ async function executeCompleteSale() {
     }
   }
 
-  var totals = calculateCartTotals();
   var cashInput = $id('cashReceived');
   var cashVal = cashInput ? parseFloat(cashInput.value) : 0;
   if (isNaN(cashVal)) cashVal = 0;
-  var changeVal = cashVal > 0 ? (cashVal - totals.total) : 0;
-  if (changeVal < 0) changeVal = 0;
-
-  var detailsArray = cart.map(function (item) {
-    return item.quantity + 'x ' + item.product.name + ' ($' + item.product.salePrice.toFixed(2) + ' c/u)';
-  });
-  var detailsStr = detailsArray.join(', ');
-
-  var now = new Date();
-  var yyyy = now.getFullYear();
-  var mm = String(now.getMonth() + 1).padStart(2, '0');
-  var dd = String(now.getDate()).padStart(2, '0');
-  var hh = String(now.getHours()).padStart(2, '0');
-  var min = String(now.getMinutes()).padStart(2, '0');
-  var ss = String(now.getSeconds()).padStart(2, '0');
-  var formattedDate = yyyy + '-' + mm + '-' + dd + ' ' + hh + ':' + min + ':' + ss;
-
-  var paymentMethod = cashVal > 0 ? (lang === 'es' ? 'Efectivo' : 'Cash') : (lang === 'es' ? 'Efectivo' : 'Cash');
-
-  var newSale = {
-    date: formattedDate,
-    total: totals.total,
-    itemsCount: totals.totalItems,
-    paymentMethod: paymentMethod,
-    details: detailsStr,
-    received: cashVal > 0 ? cashVal : totals.total,
-    change: changeVal
-  };
-
-  // Save original stock values for rollback on failure
-  var stockSnapshot = [];
-  cart.forEach(function (item) {
-    var product = findProduct(item.product.id);
-    if (product) {
-      stockSnapshot.push({ id: product.id, originalStock: product.stock });
-      product.stock = Math.max(0, product.stock - item.quantity);
-    }
-  });
-
-  sales.push(newSale);
-
+  if (cart.length === 0 || saleConfirmBtn.disabled) return;
+  saleConfirmBtn.disabled = true;
   try {
-    await saveToDB();
-    await window.api.saveSales(sales, currentDbName);
+    await window.api.completeSale(cart.map(function (item) {
+      return { productId: String(item.product.id), quantity: item.quantity };
+    }), cashVal, currentDbName);
     await loadFromDB();
     cart = [];
     refreshProductViews();
     showToast(t('saleCompleted'), 'success');
   } catch (err) {
     console.error(err);
-    // Rollback stock deductions on failure
-    stockSnapshot.forEach(function (snap) {
-      var product = findProduct(snap.id);
-      if (product) product.stock = snap.originalStock;
-    });
-    sales.pop();
     showToast(t('dbSaveError'), 'error');
+  } finally {
+    saleConfirmBtn.disabled = false;
   }
 }
 
@@ -358,7 +315,7 @@ function renderExplorerResults(matches) {
           '</div>' +
         '</div>' +
         '<div class="exp-body">' +
-          '<span class="exp-price exp-price-editable" data-id="' + p.id + '" id="exp-price-' + p.id + '">' + formatCurrency(p.salePrice) + '</span>' +
+          '<span class="exp-price' + (adminState.unlocked ? ' exp-price-editable' : '') + '" data-id="' + p.id + '" id="exp-price-' + p.id + '">' + formatCurrency(p.salePrice) + '</span>' +
           (outOfStock
             ? '<button class="btn-add-cart" disabled style="background:#94a3b8;cursor:not-allowed">' + (lang === 'es' ? 'Agotado' : 'Sold out') + '</button>'
             : '<button class="btn-add-cart" data-action="addToCart" data-id="' + p.id + '">' + t('addToCartBtn') + '</button>') +
@@ -370,6 +327,7 @@ function renderExplorerResults(matches) {
 }
 
 function beginPriceEdit(pid, currentPrice) {
+  if (!adminState.unlocked) { switchTab('inventory'); return; }
   var priceSpan = $id('exp-price-' + pid);
   if (!priceSpan || priceSpan.querySelector('input')) return;
 

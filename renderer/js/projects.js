@@ -18,6 +18,7 @@ function openNewProjectModal() {
 
 async function openProjectsModal() {
   switchTab('projects');
+  if (!adminState.unlocked) return;
   await renderDbList();
 }
 
@@ -94,8 +95,7 @@ async function switchToDb(name) {
   currentDbName = name;
   localStorage.setItem('dbName', name);
 
-  try { products = await window.api.getProducts(name); }
-  catch (e) { console.error(e); products = []; }
+  await loadFromDB();
 
   updateDbNameLabel();
   updateHelpDbName();
@@ -116,6 +116,7 @@ if (newProjectSave) {
     currentDbName = v;
     localStorage.setItem('dbName', v);
     products = [];
+    sales = [];
     cart = [];
     updateDbNameLabel();
     resetForm();

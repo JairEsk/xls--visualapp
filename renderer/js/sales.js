@@ -34,7 +34,7 @@ function renderSalesHistory() {
         '<td style="white-space: normal; max-width: 320px; font-size: 12px; color: var(--text-secondary);">' + escapeHtml(s.details) + '</td>' +
         '<td>' + formatCurrency(s.received) + '</td>' +
         '<td>' + formatCurrency(s.change) + '</td>' +
-        '<td><span class="badge ' + methodClass + '">' + escapeHtml(s.paymentMethod) + '</span></td>' +
+        '<td><span class="badge ' + methodClass + '">' + escapeHtml(s.paymentMethod === 'Cash' || s.paymentMethod === 'Efectivo' ? t('paymentCash') : s.paymentMethod) + '</span></td>' +
         '<td style="font-weight: 700; color: var(--primary);">' + formatCurrency(s.total) + '</td>' +
       '</tr>';
   });

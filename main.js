@@ -1,6 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS } = require('./database');
+const { loadProducts, saveProducts, loadSales, saveSales, createProject, exportProject, HEADERS } = require('./database');
 
 let mainWindow;
 
@@ -91,11 +91,13 @@ ipcMain.handle('dialog:openExcel', async () => {
   return result.filePaths[0];
 });
 
-ipcMain.handle('dialog:saveExcel', async () => {
+ipcMain.handle('db:exportExcel', async (_event, products, sales, dbName) => {
   const result = await dialog.showSaveDialog(mainWindow, {
-    title: 'Save As',
+    title: 'Export Excel',
+    defaultPath: (dbName || 'products') + '.xlsx',
     filters: [{ name: 'Excel', extensions: ['xlsx'] }]
   });
-  if (result.canceled) return null;
-  return result.filePath;
+  if (result.canceled || !result.filePath) return { ok: false, canceled: true };
+  exportProject(products, sales, dbName, result.filePath);
+  return { ok: true, canceled: false, path: result.filePath };
 });

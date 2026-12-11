@@ -12,7 +12,7 @@ Desktop application (Electron) for managing inventory of a stationery/office-sup
 - **Barcode autofill**: typing an existing barcode automatically fills the form (name, category, prices, stock, profit) to prevent duplicate products during inventory entry.
 - **Restock**: list of low-stock products (≤ 5 units) so you know what needs restocking.
 - **Multi-project**: create and switch between several "databases" (independent `.xlsx` files) from the app.
-- **Import / Export UI**: file controls are present, but complete data transfer and validation are tracked as a P0 item in the roadmap.
+- **Export**: save the current project and copy its Excel workbook to any location you choose. **Import**: the file control is present, but complete data transfer and validation are tracked as a P0 item in the roadmap.
 - **Bilingual**: UI available in English and Spanish (ES/EN toggle).
 
 ## 🚀 Requirements

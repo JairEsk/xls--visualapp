@@ -41,7 +41,7 @@ These items are blockers. Do not add major features until they are complete.
 
 - [ ] Replace `dialog:openExcel` and `dialog:saveExcel` with explicit `db:importExcel` and `db:exportExcel` operations.
 - [ ] On import, read the selected workbook, validate its headers and rows, and only then create or replace a project.
-- [ ] On export, save the current project first and copy the active workbook to the selected destination.
+- [x] On export, save the current project first and copy the active workbook to the selected destination.
 - [ ] Return structured results such as `{ ok, canceled, importedCount, errors }`.
 - [ ] Show success only when the operation finishes successfully.
 - [ ] Show row-specific validation errors for invalid workbooks.

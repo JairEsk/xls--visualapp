@@ -370,8 +370,12 @@ if (searchInput) searchInput.addEventListener('input', filterTable);
 var btnExport = $id('btnExport');
 if (btnExport) {
   btnExport.addEventListener('click', async function () {
-    try { await window.api.saveExcel(); showToast(t('exportedOk'), 'success'); }
-    catch (err) { console.error(err); showToast(t('exportFailed'), 'error'); }
+    try {
+      var result = await window.api.exportExcel(products, sales, currentDbName);
+      if (result && result.canceled) return;
+      if (result && result.ok) showToast(t('exportedOk'), 'success');
+      else showToast(t('exportFailed'), 'error');
+    } catch (err) { console.error(err); showToast(t('exportFailed'), 'error'); }
   });
 }
 

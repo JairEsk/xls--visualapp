@@ -9,6 +9,6 @@ contextBridge.exposeInMainWorld('api', {
   getHeaders: () => ipcRenderer.invoke('db:getHeaders'),
   listDatabases: () => ipcRenderer.invoke('db:listDatabases'),
   openExcel: () => ipcRenderer.invoke('dialog:openExcel'),
-  saveExcel: () => ipcRenderer.invoke('dialog:saveExcel'),
+  exportExcel: (products, sales, dbName) => ipcRenderer.invoke('db:exportExcel', products, sales, dbName),
   updateTitleBar: (color, symbolColor) => ipcRenderer.invoke('window:updateTitleBar', { color, symbolColor })
 });

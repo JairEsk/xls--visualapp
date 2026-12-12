@@ -248,4 +248,19 @@ function completeSale(items, received, dbName) {
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, completeSale, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };
+// Export the active project to an arbitrary destination: save the current
+// products and sales first so the exported copy matches what the user sees,
+// then copy the workbook file. Exporting onto the project's own file is a
+// no-op copy (it is already saved). Returns the destination path and throws
+// on failure so the caller can report it instead of showing a false success.
+function exportProject(products, sales, dbName, destPath) {
+  saveProducts(products, dbName);
+  saveSales(sales, dbName);
+  var dbPath = getDbPath(dbName);
+  if (path.resolve(destPath) !== path.resolve(dbPath)) {
+    fs.copyFileSync(dbPath, destPath);
+  }
+  return destPath;
+}
+
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, completeSale, createProject, writeWorkbookAtomic, exportProject, HEADERS, SALES_HEADERS, getDbPath };

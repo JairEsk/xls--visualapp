@@ -61,6 +61,62 @@ function createProject(dbName) {
   return true;
 }
 
+function mapProductRow(r, i) {
+  return {
+    id: (r.id !== undefined && r.id !== '') ? String(r.id) : String(i + 1),
+    barcode: (r.barcode !== undefined && r.barcode !== null) ? String(r.barcode).trim() : '',
+    name: r.name || '',
+    category: r.category || '',
+    purchasePrice: Number(r.purchase_price) || 0,
+    salePrice: Number(r.sale_price) || 0,
+    stock: Math.max(0, Number(r.stock) || 0),
+    soldByBox: r.sold_by_box === true || r.sold_by_box === 'true' || r.sold_by_box === 1 || r.sold_by_box === '1',
+    boxUnits: Number(r.box_units) || 0,
+    boxPurchasePrice: Number(r.box_purchase_price) || 0,
+    boxSalePrice: Number(r.box_sale_price) || 0
+  };
+}
+
+function productToRow(p, i) {
+  return {
+    id: (p.id !== undefined && p.id !== '') ? String(p.id) : String(i + 1),
+    barcode: (p.barcode !== undefined && p.barcode !== null) ? String(p.barcode).trim() : '',
+    name: p.name || '',
+    category: p.category || '',
+    purchase_price: Number(p.purchasePrice) || 0,
+    sale_price: Number(p.salePrice) || 0,
+    stock: Math.max(0, Number(p.stock) || 0),
+    sold_by_box: p.soldByBox ? 'true' : 'false',
+    box_units: Number(p.boxUnits) || 0,
+    box_purchase_price: Number(p.boxPurchasePrice) || 0,
+    box_sale_price: Number(p.boxSalePrice) || 0
+  };
+}
+
+function mapSaleRow(r) {
+  return {
+    date: r.date || '',
+    total: Number(r.total) || 0,
+    itemsCount: Number(r.items_count) || 0,
+    paymentMethod: r.payment_method || '',
+    details: r.details || '',
+    received: Number(r.received) || 0,
+    change: Number(r.change) || 0
+  };
+}
+
+function saleToRow(s) {
+  return {
+    date: s.date || '',
+    total: Number(s.total) || 0,
+    items_count: Number(s.itemsCount) || 0,
+    payment_method: s.paymentMethod || '',
+    details: s.details || '',
+    received: Number(s.received) || 0,
+    change: Number(s.change) || 0
+  };
+}
+
 function loadProducts(dbName) {
   var dbPath = getDbPath(dbName);
   ensureDataDir();
@@ -71,21 +127,7 @@ function loadProducts(dbName) {
   var workbook = XLSX.readFile(dbPath);
   var sheet = workbook.Sheets[workbook.SheetNames[0]];
   var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-  return rows.map(function(r, i) {
-    return {
-      id: (r.id !== undefined && r.id !== '') ? String(r.id) : String(i + 1),
-      barcode: (r.barcode !== undefined && r.barcode !== null) ? String(r.barcode).trim() : '',
-      name: r.name || '',
-      category: r.category || '',
-      purchasePrice: Number(r.purchase_price) || 0,
-      salePrice: Number(r.sale_price) || 0,
-      stock: Math.max(0, Number(r.stock) || 0),
-      soldByBox: r.sold_by_box === true || r.sold_by_box === 'true' || r.sold_by_box === 1 || r.sold_by_box === '1',
-      boxUnits: Number(r.box_units) || 0,
-      boxPurchasePrice: Number(r.box_purchase_price) || 0,
-      boxSalePrice: Number(r.box_sale_price) || 0
-    };
-  });
+  return rows.map(mapProductRow);
 }
 
 function saveProducts(products, dbName) {
@@ -99,21 +141,7 @@ function saveProducts(products, dbName) {
     workbook = XLSX.utils.book_new();
   }
   
-  var data = products.map(function(p, i) {
-    return {
-      id: (p.id !== undefined && p.id !== '') ? String(p.id) : String(i + 1),
-      barcode: (p.barcode !== undefined && p.barcode !== null) ? String(p.barcode).trim() : '',
-      name: p.name || '',
-      category: p.category || '',
-      purchase_price: Number(p.purchasePrice) || 0,
-      sale_price: Number(p.salePrice) || 0,
-      stock: Math.max(0, Number(p.stock) || 0),
-      sold_by_box: p.soldByBox ? 'true' : 'false',
-      box_units: Number(p.boxUnits) || 0,
-      box_purchase_price: Number(p.boxPurchasePrice) || 0,
-      box_sale_price: Number(p.boxSalePrice) || 0
-    };
-  });
+  var data = products.map(productToRow);
   
   var ws = XLSX.utils.json_to_sheet(data, { header: HEADERS });
   
@@ -140,17 +168,7 @@ function loadSales(dbName) {
   }
   var sheet = workbook.Sheets['Sales'];
   var rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
-  return rows.map(function(r) {
-    return {
-      date: r.date || '',
-      total: Number(r.total) || 0,
-      itemsCount: Number(r.items_count) || 0,
-      paymentMethod: r.payment_method || '',
-      details: r.details || '',
-      received: Number(r.received) || 0,
-      change: Number(r.change) || 0
-    };
-  });
+  return rows.map(mapSaleRow);
 }
 
 function saveSales(sales, dbName) {
@@ -164,17 +182,7 @@ function saveSales(sales, dbName) {
     workbook = XLSX.utils.book_new();
   }
   
-  var data = sales.map(function(s) {
-    return {
-      date: s.date || '',
-      total: Number(s.total) || 0,
-      items_count: Number(s.itemsCount) || 0,
-      payment_method: s.paymentMethod || '',
-      details: s.details || '',
-      received: Number(s.received) || 0,
-      change: Number(s.change) || 0
-    };
-  });
+  var data = sales.map(saleToRow);
   
   var ws = XLSX.utils.json_to_sheet(data, { header: SALES_HEADERS });
   
@@ -188,4 +196,62 @@ function saveSales(sales, dbName) {
   return true;
 }
 
-module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, writeWorkbookAtomic, HEADERS, SALES_HEADERS, getDbPath };
+// ---- IMPORT ----
+
+// Read the header row of a sheet as trimmed strings.
+function sheetHeaders(sheet) {
+  var rows = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+  if (!rows.length) return [];
+  return rows[0].map(function(h) { return String(h).trim(); });
+}
+
+function requireHeaders(sheet, expected, sheetName) {
+  var actual = sheetHeaders(sheet);
+  var missing = expected.filter(function(h) { return actual.indexOf(h) === -1; });
+  if (missing.length) {
+    throw new Error('Invalid ' + sheetName + ' sheet: missing column(s): ' + missing.join(', '));
+  }
+}
+
+// Validate an imported workbook and map its rows. The products sheet is
+// the one named 'Products' (or the first sheet, matching loadProducts);
+// a 'Sales' sheet is optional. Throws on any schema problem, so callers
+// can abort before the current project is touched.
+function parseImportWorkbook(workbook) {
+  if (!workbook.SheetNames.length) {
+    throw new Error('Invalid workbook: it has no sheets');
+  }
+  var productsSheetName = workbook.SheetNames.indexOf('Products') !== -1 ? 'Products' : workbook.SheetNames[0];
+  var productsSheet = workbook.Sheets[productsSheetName];
+  requireHeaders(productsSheet, HEADERS, 'Products');
+  var products = XLSX.utils.sheet_to_json(productsSheet, { defval: '' }).map(mapProductRow);
+
+  var sales = [];
+  if (workbook.SheetNames.indexOf('Sales') !== -1) {
+    var salesSheet = workbook.Sheets['Sales'];
+    requireHeaders(salesSheet, SALES_HEADERS, 'Sales');
+    sales = XLSX.utils.sheet_to_json(salesSheet, { defval: '' }).map(mapSaleRow);
+  }
+  return { products: products, sales: sales };
+}
+
+// Import a workbook into a project: read and validate the source first,
+// then replace the project's products and sales in a single atomic
+// write. Validation failures throw before anything is written, so the
+// current project is preserved. Returns the imported row counts.
+function importProject(sourcePath, dbName) {
+  var workbook = XLSX.readFile(sourcePath);
+  var parsed = parseImportWorkbook(workbook);
+
+  var wb = XLSX.utils.book_new();
+  var wsProducts = XLSX.utils.json_to_sheet(parsed.products.map(productToRow), { header: HEADERS });
+  XLSX.utils.book_append_sheet(wb, wsProducts, 'Products');
+  var wsSales = XLSX.utils.json_to_sheet(parsed.sales.map(saleToRow), { header: SALES_HEADERS });
+  XLSX.utils.book_append_sheet(wb, wsSales, 'Sales');
+
+  ensureDataDir();
+  writeWorkbookAtomic(wb, getDbPath(dbName));
+  return { products: parsed.products.length, sales: parsed.sales.length };
+}
+
+module.exports = { loadProducts, saveProducts, loadSales, saveSales, createProject, writeWorkbookAtomic, importProject, HEADERS, SALES_HEADERS, getDbPath };

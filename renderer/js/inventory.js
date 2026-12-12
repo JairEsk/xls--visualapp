@@ -379,8 +379,10 @@ var modalImportBtn = $id('modalImportBtn');
 if (modalImportBtn) {
   modalImportBtn.addEventListener('click', async function () {
     try {
-      await window.api.openExcel();
-      showToast(t('importedOk'), 'info');
+      var result = await window.api.importExcel(currentDbName);
+      if (result && result.canceled) return;
+      if (!result || !result.ok) { showToast(t('importFailed'), 'error'); return; }
+      showToast(t('importedOk'), 'success');
       await loadFromDB();
       cart = [];
       refreshProductViews();

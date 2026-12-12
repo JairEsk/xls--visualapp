@@ -1,6 +1,6 @@
 const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
-const { loadProducts, saveProducts, loadSales, saveSales, createProject, HEADERS } = require('./database');
+const { loadProducts, saveProducts, loadSales, saveSales, createProject, importProject, HEADERS } = require('./database');
 
 let mainWindow;
 
@@ -81,14 +81,15 @@ ipcMain.handle('db:listDatabases', async () => {
     .map(f => f.replace('.xlsx', ''));
 });
 
-ipcMain.handle('dialog:openExcel', async () => {
+ipcMain.handle('db:importExcel', async (_event, dbName) => {
   const result = await dialog.showOpenDialog(mainWindow, {
-    title: 'Open Excel File',
-    filters: [{ name: 'Excel', extensions: ['xlsx', 'xls', 'csv'] }],
+    title: 'Import Excel',
+    filters: [{ name: 'Excel', extensions: ['xlsx', 'xls'] }],
     properties: ['openFile']
   });
-  if (result.canceled) return null;
-  return result.filePaths[0];
+  if (result.canceled || !result.filePaths[0]) return { ok: false, canceled: true };
+  const counts = importProject(result.filePaths[0], dbName);
+  return { ok: true, canceled: false, path: result.filePaths[0], importedProducts: counts.products, importedSales: counts.sales };
 });
 
 ipcMain.handle('dialog:saveExcel', async () => {
